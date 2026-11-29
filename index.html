@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Нічна доставка</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="wrap">
+  <canvas id="screen" width="640" height="360"></canvas>
+  <button id="pause-btn" class="hidden" data-i18n-label="pause_hint"></button>
+
+  <div id="touch" class="hidden">
+    <button id="btn-up" data-i18n-label="btn_up"></button>
+    <button id="btn-drop" data-i18n-label="btn_drop"></button>
+  </div>
+
+  <div id="title" class="panel">
+    <h1 data-i18n="title"></h1>
+    <p data-i18n="intro"></p>
+    <ul>
+      <li><b data-i18n="help_up_key"></b><span data-i18n="help_up"></span></li>
+      <li><b data-i18n="help_drop_key"></b><span data-i18n="help_drop"></span></li>
+      <li data-i18n="help_tree"></li>
+      <li data-i18n="help_smoke"></li>
+      <li data-i18n="help_deer"></li>
+    </ul>
+    <div class="row">
+      <button id="start" data-i18n="start"></button>
+      <button class="alt" data-open-settings data-i18n="settings"></button>
+    </div>
+  </div>
+
+  <div id="pause" class="panel hidden">
+    <h1 data-i18n="pause"></h1>
+    <div class="col">
+      <button id="resume" data-i18n="resume"></button>
+      <button class="alt" data-open-settings data-i18n="settings"></button>
+      <button class="alt" data-to-menu data-i18n="menu"></button>
+    </div>
+  </div>
+
+  <div id="settings" class="panel hidden">
+    <h1 data-i18n="settings"></h1>
+    <div class="opts">
+      <div class="opt"><span data-i18n="language"></span><button class="toggle" id="opt-lang"></button></div>
+      <label class="opt"><span data-i18n="music"></span><span class="slider"><input type="range" id="opt-music" min="0" max="100" step="10"><span class="val" id="val-music"></span></span></label>
+      <label class="opt"><span data-i18n="sfx"></span><span class="slider"><input type="range" id="opt-sfx" min="0" max="100" step="10"><span class="val" id="val-sfx"></span></span></label>
+      <div class="opt"><span data-i18n="controls"></span><button class="toggle" id="opt-controls"></button></div>
+      <div class="opt"><span data-i18n="vibro"></span><button class="toggle" id="opt-vibro"></button></div>
+      <div class="opt"><span id="best-label"></span><button class="toggle" id="opt-reset"></button></div>
+    </div>
+    <button id="close-settings" data-i18n="back"></button>
+  </div>
+
+  <div id="result" class="panel hidden">
+    <h1 id="res-title"></h1>
+    <p id="res-text"></p>
+    <div class="row">
+      <button id="again" data-i18n="again"></button>
+      <button class="alt" data-to-menu data-i18n="menu"></button>
+    </div>
+  </div>
+</div>
+<div id="rotate" data-i18n="rotate"></div>
+<script src="js/sprites.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/world.js"></script>
+<script src="js/game.js"></script>
+<script src="js/render.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

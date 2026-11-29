@@ -1,0 +1,137 @@
+/* Шрифт лежить у грі (fonts/), щоб працювало офлайн. Ліцензія — fonts/OFL.txt. */
+@font-face {
+  font-family: 'Pixel';
+  src: url('fonts/PressStart2P-Regular.ttf') format('truetype');
+  font-display: block;
+}
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #0b0f24;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#wrap {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-family: 'Pixel', 'Press Start 2P', monospace;
+  color: #f4f6fb;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+.panel {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 14, 36, 0.78);
+  text-align: center;
+  padding: 2em;
+  box-sizing: border-box;
+  z-index: 3;
+}
+.hidden { display: none !important; }
+h1 {
+  font-size: 2.5em;
+  color: #ffd36b;
+  margin: 0 0 0.8em;
+  text-shadow: 0.2em 0.2em 0 #86202b;
+}
+p { font-size: 1em; line-height: 1.9; margin: 0 0 1.2em; white-space: pre-line; }
+ul { list-style: none; padding: 0; margin: 0 0 1.6em; font-size: 0.85em; line-height: 2.1; text-align: left; }
+b { color: #8fe3ff; font-weight: normal; }
+.row { display: flex; gap: 1.2em; }
+.col { display: flex; flex-direction: column; gap: 1.2em; min-width: 20em; }
+button {
+  font-family: inherit;
+  font-size: 1.2em;
+  padding: 0.8em 1.6em;
+  background: #c3313a;
+  color: #fff;
+  border: 0.25em solid #1c1424;
+  box-shadow: 0 0.3em 0 #86202b;
+  cursor: pointer;
+}
+button:active { transform: translateY(0.2em); box-shadow: 0 0.1em 0 #86202b; }
+button.alt { background: #3d4a80; box-shadow: 0 0.3em 0 #232a52; }
+button.alt:active { box-shadow: 0 0.1em 0 #232a52; }
+
+.opts { width: 36em; max-width: 100%; margin-bottom: 1.4em; }
+.opt {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1em;
+  font-size: 0.9em;
+  margin-bottom: 1.2em;
+}
+.slider { display: flex; align-items: center; gap: 1em; width: 20em; }
+.opt input[type=range] { flex: 1; min-width: 0; margin: 0; accent-color: #ffd36b; }
+.val { width: 4.5em; text-align: right; font-size: 0.85em; color: #ffd36b; }
+.toggle { font-size: 0.9em; padding: 0.5em 0.6em; width: 22em; white-space: nowrap; background: #3d4a80; box-shadow: 0 0.3em 0 #232a52; }
+
+/* Кнопка паузи — така сама піксельна кнопка 24×24, 1:1 з пікселями гри (3em = 24 px). */
+#pause-btn {
+  position: absolute;
+  right: 0.5em;
+  top: 0;
+  width: 3em;
+  height: 3em;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent no-repeat center / 100% 100%;
+  image-rendering: pixelated;
+  z-index: 2;
+}
+#pause-btn:active { transform: none; box-shadow: none; }
+
+/* Піксельні кнопки 24×24, показані втричі більшими (9em = 72 px гри). Картинки малює js/sprites.js. */
+#touch button {
+  position: absolute;
+  bottom: 1.2em;
+  width: 9em;
+  height: 9em;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent no-repeat center / 100% 100%;
+  box-shadow: none;
+  image-rendering: pixelated;
+  opacity: 0.85;
+  z-index: 2;
+  touch-action: none;
+}
+#touch button:active { transform: none; box-shadow: none; }
+#btn-up { left: 1.4em; }
+#btn-drop { right: 1.4em; }
+
+#rotate {
+  display: none;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 12%;
+  text-align: center;
+  font-family: 'Pixel', 'Press Start 2P', monospace;
+  font-size: 12px;
+  line-height: 1.8;
+  color: #ffd36b;
+  padding: 0 16px;
+}
+@media (orientation: portrait) and (max-width: 700px) {
+  #rotate { display: block; }
+}
