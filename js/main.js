@@ -2,7 +2,7 @@
 // Запуск, керування, меню, головний цикл.
 
 const canvas = document.getElementById('screen');
-const ctx = canvas.getContext('2d');
+const ctx = canvas.getContext('2d', { alpha: false }); // кадр завжди непрозорий
 ctx.imageSmoothingEnabled = false;
 const wrap = document.getElementById('wrap');
 const $ = (id) => document.getElementById(id);
@@ -22,9 +22,10 @@ const WORKSHOP_KEYS = [
 // Кнопка «Назад» на Android, коли гра загорнута в Capacitor; у браузері її немає.
 const capApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
 
+const BEST_KEY = 'nd-best';
 let best = 0;
 try {
-  best = Number(localStorage.getItem('nd-best')) || 0;
+  best = Number(localStorage.getItem(BEST_KEY)) || 0;
 } catch (e) {
   best = 0; // приватний режим — рекорд просто не збережеться
 }
@@ -53,6 +54,11 @@ function isPaused() {
   return G.mode === 'play' && panel !== null;
 }
 
+// Йде гра без жодного меню поверх.
+function flying() {
+  return G.mode === 'play' && panel === null;
+}
+
 function goFullscreen() {
   const el = document.documentElement;
   if (!IS_TOUCH || document.fullscreenElement || !el.requestFullscreen) return;
@@ -69,7 +75,15 @@ function start() {
   musicStart();
 }
 
+function saveBest() {
+  if (G.score <= best) return false;
+  best = G.score;
+  try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) { /* не зберігся — не страшно */ }
+  return true;
+}
+
 function toMenu() {
+  saveBest(); // рекорд рахується і тоді, коли гравець вийшов посеред гри
   musicStop();
   newGame('title');
   show('title');
@@ -83,7 +97,7 @@ function openSettings() {
 
 function handleBack() {
   if (panel === 'settings') show(settingsBack);
-  else if (panel === null && G.mode === 'play') show('pause');
+  else if (flying()) show('pause');
   else if (panel === 'pause') show(null);
   else if (panel === 'result') toMenu();
   else if (panel === 'title' && capApp) capApp.exitApp();
@@ -91,11 +105,7 @@ function handleBack() {
 
 function showResult() {
   const win = G.mode === 'win';
-  const record = G.score > best;
-  if (record) {
-    best = G.score;
-    try { localStorage.setItem('nd-best', String(best)); } catch (e) { /* не зберігся — не страшно */ }
-  }
+  const record = saveBest();
   $('res-title').textContent = t(win ? 'win_title' : 'lose_title');
   $('res-text').textContent = [
     win ? t('win_text') : t('lasted', clockText()),
@@ -120,35 +130,36 @@ function renderSettings() {
   $('opt-reset').dataset.armed = '';
 }
 
+function settingsChanged() {
+  saveSettings();
+  renderSettings();
+}
+
 $('opt-lang').addEventListener('click', () => {
   const codes = Object.keys(LANG_NAMES);
   settings.lang = codes[(codes.indexOf(settings.lang) + 1) % codes.length];
-  saveSettings();
+  settings.langChosen = true;
   applyLanguage();
-  renderSettings();
+  settingsChanged();
 });
 
 $('opt-music').addEventListener('input', (e) => {
   settings.music = Number(e.target.value);
-  saveSettings();
-  renderSettings();
+  settingsChanged();
 });
 $('opt-sfx').addEventListener('input', (e) => {
   settings.sfx = Number(e.target.value);
-  saveSettings();
-  renderSettings();
+  settingsChanged();
   audioInit();
   SFX.deliver(1); // щоб почути гучність
 });
 $('opt-controls').addEventListener('click', () => {
   settings.controls = settings.controls === 'buttons' ? 'halves' : 'buttons';
-  saveSettings();
-  renderSettings();
+  settingsChanged();
 });
 $('opt-vibro').addEventListener('click', () => {
   settings.vibro = !settings.vibro;
-  saveSettings();
-  renderSettings();
+  settingsChanged();
   vibrate(60);
 });
 $('opt-reset').addEventListener('click', (e) => {
@@ -159,7 +170,7 @@ $('opt-reset').addEventListener('click', (e) => {
     return;
   }
   best = 0;
-  try { localStorage.removeItem('nd-best'); } catch (err) { /* нічого */ }
+  try { localStorage.removeItem(BEST_KEY); } catch (err) { /* нічого */ }
   renderSettings();
 });
 $('close-settings').addEventListener('click', () => show(settingsBack));
@@ -181,8 +192,7 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (e.code === 'KeyP') {
-    if (panel === null && G.mode === 'play') show('pause');
-    else if (panel === 'pause') show(null);
+    if (flying() || panel === 'pause') handleBack();
     return;
   }
   if (panel !== null) return;
@@ -237,7 +247,7 @@ addEventListener('pointerup', release);
 addEventListener('pointercancel', release);
 addEventListener('contextmenu', (e) => e.preventDefault());
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && panel === null && G.mode === 'play') show('pause');
+  if (document.hidden && flying()) show('pause');
 });
 if (capApp) capApp.addListener('backButton', handleBack);
 addEventListener('resize', fit);
@@ -253,13 +263,14 @@ function frame(now) {
     musicTick();
   }
   render(ctx);
-  const playing = G.mode === 'play' && panel === null;
+  const playing = flying();
   touchUI.classList.toggle('hidden', !(playing && G.scene === 'fly' && settings.controls === 'buttons'));
   pauseBtn.classList.toggle('hidden', !playing);
-  if (G.ended && G.endT > 1.6 && panel === null) showResult();
+  if (gameOver() && G.endT > 1.6 && panel === null) showResult();
   requestAnimationFrame(frame);
 }
 
+ROOM = makeRoom(); // кімнату майстерні готуємо заздалегідь, щоб вхід у неї не підвисав
 pressBtn(btnDrop, BUTTON_IMAGES.drop, false);
 pressBtn(pauseBtn, BUTTON_IMAGES.pause, false);
 applySettings();

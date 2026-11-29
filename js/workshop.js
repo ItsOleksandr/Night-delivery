@@ -12,18 +12,13 @@ const WS_SACK_Y = 300;       // низ мішків
 const WS_TOY_X = 320;
 const WS_TOY_Y = 170;        // стрічка конвеєра — низ іграшок
 const WS_TOY_GAP = 100;
+const WS_FLY_TIME = 0.25;    // секунд летить іграшка в мішок
+const WS_SACK_MOUTH = WS_SACK_Y - 40; // куди «падає» іграшка
+const WS_TEXT_Y = WS_SACK_Y - 100;    // висота написів над мішками
 const TOY_KINDS = Object.keys(TOY_ROWS);
 const TOY_COLOR_NAMES = Object.keys(TOY_COLORS);
 
 let WS = null;
-
-function shuffle(a) {
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
 
 function newToy(slot) {
   const kinds = WS.rule === 'kind' ? WS.sacks : TOY_KINDS;
@@ -76,7 +71,7 @@ function workshopInput(slot) {
     WS.streak = 0;
     WS.shake[slot] = 0.3;
     WS.toyShake = 0.3;
-    addText(WS_SACK_X[slot], WS_SACK_Y - 100, t('ws_wrong'), '#ff7a5a');
+    addText(WS_SACK_X[slot], WS_TEXT_Y, t('ws_wrong'), '#ff7a5a');
     SFX.empty();
     vibrate(40);
     return;
@@ -86,7 +81,7 @@ function workshopInput(slot) {
   WS.streak++;
   const gain = WS.streak % WS_STREAK_BONUS === 0 ? 2 : 1;
   WS.packed += gain;
-  WS.flying.push({ toy, x0: toy.x, x1: WS_SACK_X[slot], t: 0, slot, gain });
+  WS.flying.push({ toy, x0: toy.x, t: 0, slot, gain });
   SFX.sort(WS.streak);
 }
 
@@ -113,11 +108,11 @@ function updateWorkshop(dt) {
   });
   for (const f of WS.flying) {
     f.t += dt;
-    if (f.t < 0.25) continue;
+    if (f.t < WS_FLY_TIME) continue;
     f.done = true;
     const x = WS_SACK_X[f.slot];
-    burst(x, WS_SACK_Y - 40, 12, ['#ffd36b', '#fff1a8', '#ffffff'], 60, 40, 0.5);
-    addText(x, WS_SACK_Y - 100, f.gain > 1 ? t('ws_streak') : '+1', f.gain > 1 ? '#8fe3ff' : '#ffd36b');
+    burst(x, WS_SACK_MOUTH, 12, ['#ffd36b', '#fff1a8', '#ffffff'], 60, 40, 0.5);
+    addText(x, WS_TEXT_Y, f.gain > 1 ? t('ws_streak') : '+1', f.gain > 1 ? '#8fe3ff' : '#ffd36b');
   }
   WS.flying = WS.flying.filter((f) => !f.done);
   WS.shake = WS.shake.map((s) => Math.max(0, s - dt));
@@ -131,14 +126,6 @@ function drawToy(ctx, toy, cx, bottom, scale) {
   const w = spr.width * scale;
   const h = spr.height * scale;
   ctx.drawImage(spr, Math.round(cx - w / 2), Math.round(bottom - h), w, h);
-}
-
-function pixelCircle(ctx, cx, cy, r, color) {
-  ctx.fillStyle = color;
-  for (let y = -r; y <= r; y++) {
-    const half = Math.floor(Math.sqrt(r * r - y * y));
-    ctx.fillRect(cx - half, cy + y, half * 2 + 1, 1);
-  }
 }
 
 // --- кімната: статична частина малюється один раз, поверх — вогонь, вогники, сніг ---
@@ -181,7 +168,7 @@ function makeRoom() {
   box(107, 312, 426, 28, '#8f1d2a');
   for (let x = 116; x < 530; x += 16) {
     box(x + 3, 324, 2, 2, '#e9b949');
-    box(x + 2, 325, 4, 0 + 1, '#e9b949');
+    box(x + 2, 325, 4, 1, '#e9b949');
   }
   // вікна з фіранками
   for (const wx of [30, 530]) {
@@ -200,15 +187,13 @@ function makeRoom() {
     box(wx - 18, 48, 116, 1, '#e85a5f');
   }
   // полички з іграшками
-  const kinds = Object.keys(TOY_ROWS);
-  const colors = Object.keys(TOY_COLORS);
   [[140, 110], [390, 110]].forEach(([sx, sw], n) => {
     box(sx, 124, sw, 4, '#8a5a3a');
     box(sx, 128, sw, 2, '#3a241a');
     box(sx + 8, 130, 3, 8, '#5a3519');
     box(sx + sw - 11, 130, 3, 8, '#5a3519');
     for (let k = 0; k < 4; k++) {
-      const spr = SPR.toys[kinds[(k + n * 2) % 4]][colors[(k + n) % 3]];
+      const spr = SPR.toys[TOY_KINDS[(k + n * 2) % 4]][TOY_COLOR_NAMES[(k + n) % 3]];
       g.drawImage(spr, sx + 6 + k * 26, 124 - spr.height);
     }
   });
@@ -249,12 +234,14 @@ function makeRoom() {
     const yy = 12 + Math.floor((k * 37) % 128);
     const tier = Math.min(2, Math.floor(yy / 42));
     const local = yy - tier * 42;
-    const half = 3 + Math.floor(local * (0.42 + tier * 0.1)) - 3;
+    const half = Math.floor(local * (0.42 + tier * 0.1));
     if (half < 2) continue;
     const x = TREE_X - half + ((k * 53) % (half * 2));
     if (k % 2) box(x, TREE_TOP + yy, 3, 3, balls[k % balls.length]);
     else TREE_LIGHTS.push([x, TREE_TOP + yy]);
   }
+  // гілки гірлянди (лампочки блимають — їх малює drawRoom)
+  for (let x = 0; x < W; x++) box(x, garlandY(x) - 2, 1, 5, x % 3 ? '#2f8f4a' : '#1f5f33');
   // тепле затемнення по краях
   for (let k = 0; k < 6; k++) {
     g.fillStyle = 'rgba(20,8,4,0.07)';
@@ -264,8 +251,9 @@ function makeRoom() {
   return c;
 }
 
+function garlandY(x) { return 34 + Math.round(Math.sin(x / 40) * 6); }
+
 function drawRoom(ctx) {
-  if (!ROOM) ROOM = makeRoom();
   ctx.drawImage(ROOM, 0, 0);
   // сніг за вікнами
   ctx.fillStyle = '#ffffff';
@@ -301,18 +289,13 @@ function drawRoom(ctx) {
   ctx.fillRect(TREE_X - 4, TREE_TOP - 6, 9, 3);
   ctx.fillStyle = glow ? '#fff1a8' : '#e9b949';
   ctx.fillRect(TREE_X, TREE_TOP - 5, 1, 1);
-  // гірлянда з ялинових гілок з лампочками
-  for (let x = 0; x < W; x++) {
-    const y = 34 + Math.round(Math.sin(x / 40) * 6);
-    ctx.fillStyle = x % 3 ? '#2f8f4a' : '#1f5f33';
-    ctx.fillRect(x, y - 2, 1, 5);
-    if (x % 20 === 10) {
-      const on = (Math.floor(G.anim * 3) + x / 20) % 2 < 1;
-      ctx.fillStyle = on ? FIRE_COLORS[(x / 20 | 0) % FIRE_COLORS.length] : '#3a2a3a';
-      ctx.fillRect(x - 1, y + 3, 3, 4);
-      ctx.fillStyle = '#c8c8d0';
-      ctx.fillRect(x - 1, y + 2, 3, 1);
-    }
+  // лампочки гірлянди
+  for (let x = 10, k = 0; x < W; x += 20, k++) {
+    const y = garlandY(x);
+    ctx.fillStyle = (Math.floor(G.anim * 3) + k) % 2 ? '#3a2a3a' : FIRE_COLORS[k % FIRE_COLORS.length];
+    ctx.fillRect(x - 1, y + 3, 3, 4);
+    ctx.fillStyle = '#c8c8d0';
+    ctx.fillRect(x - 1, y + 2, 3, 1);
   }
 }
 
@@ -360,14 +343,10 @@ function drawWorkshopHUD(ctx) {
   ctx.fillStyle = 'rgba(12,16,40,0.7)';
   ctx.fillRect(0, 0, W, HUD_H);
   txt(ctx, t('ws_title'), 10, 8, '#ffd36b');
-  ctx.fillStyle = PAL.K;
-  ctx.fillRect(220, 7, 200, 10);
-  ctx.fillStyle = WS.left < 5 ? '#ff5a5f' : '#7be38a';
-  ctx.fillRect(221, 8, Math.ceil(198 * WS.left / WS_SORT_TIME), 8);
-  ctx.drawImage(SPR.gifts[0], 448, 6);
-  txt(ctx, '+' + WS.packed, 460, 8, '#ffd36b');
+  drawBar(ctx, 220, 7, 200, 10, WS.left / WS_SORT_TIME, WS.left < 5 ? '#ff5a5f' : '#7be38a');
+  drawGiftCounter(ctx, '+' + WS.packed, '#ffd36b');
   drawDeerIcons(ctx);
-  txt(ctx, t(WS.rule === 'color' ? 'ws_rule_color' : 'ws_rule_kind'), W / 2, 54, '#ffffff', 8, 'center');
+  txt(ctx, t('ws_rule_' + WS.rule), W / 2, 54, '#ffffff', 8, 'center');
 }
 
 function drawCurtain(ctx, title, sub) {
@@ -389,21 +368,15 @@ function drawWorkshop(ctx) {
   const cur = WS.queue[0];
   const shake = WS.toyShake > 0 ? Math.round(Math.sin(WS.toyShake * 70) * 3) : 0;
   drawToy(ctx, cur, cur.x + shake, WS_TOY_Y, 4);
-  const ay = 92 + Math.round(Math.sin(G.anim * 6) * 2);
-  ctx.fillStyle = '#ffd36b';
-  ctx.fillRect(WS_TOY_X - 1, ay, 3, 5);
-  ctx.fillRect(WS_TOY_X - 4, ay + 5, 9, 1);
-  ctx.fillRect(WS_TOY_X - 3, ay + 6, 7, 1);
-  ctx.fillRect(WS_TOY_X - 2, ay + 7, 5, 1);
-  ctx.fillRect(WS_TOY_X - 1, ay + 8, 3, 1);
+  drawDownArrow(ctx, WS_TOY_X, 92 + Math.round(Math.sin(G.anim * 6) * 2), true);
   for (const f of WS.flying) {
-    const p = Math.min(1, f.t / 0.25);
-    const x = f.x0 + (f.x1 - f.x0) * p;
-    const y = WS_TOY_Y + (WS_SACK_Y - 40 - WS_TOY_Y) * p - Math.sin(p * Math.PI) * 50;
+    const p = Math.min(1, f.t / WS_FLY_TIME);
+    const x = f.x0 + (WS_SACK_X[f.slot] - f.x0) * p;
+    const y = WS_TOY_Y + (WS_SACK_MOUTH - WS_TOY_Y) * p - Math.sin(p * Math.PI) * 50;
     drawToy(ctx, f.toy, x, y, 4 - p * 2);
   }
   drawParts(ctx);
   drawWorkshopHUD(ctx);
-  if (WS.phase === 'intro') drawCurtain(ctx, t('ws_title'), t(WS.rule === 'color' ? 'ws_rule_color' : 'ws_rule_kind'));
+  if (WS.phase === 'intro') drawCurtain(ctx, t('ws_title'), t('ws_rule_' + WS.rule));
   if (WS.phase === 'done') drawCurtain(ctx, t('ws_done', WS.packed), t('ws_continue'));
 }

@@ -52,7 +52,6 @@ h1 {
 }
 p { font-size: 1em; line-height: 1.9; margin: 0 0 1.2em; white-space: pre-line; }
 ul { list-style: none; padding: 0; margin: 0 0 1.6em; font-size: 0.85em; line-height: 2.1; text-align: left; }
-b { color: #8fe3ff; font-weight: normal; }
 .row { display: flex; gap: 1.2em; }
 .col { display: flex; flex-direction: column; gap: 1.2em; min-width: 20em; }
 button {
@@ -81,41 +80,23 @@ button.alt:active { box-shadow: 0 0.1em 0 #232a52; }
 .slider { display: flex; align-items: center; gap: 1em; width: 20em; }
 .opt input[type=range] { flex: 1; min-width: 0; margin: 0; accent-color: #ffd36b; }
 .val { width: 4.5em; text-align: right; font-size: 0.85em; color: #ffd36b; }
-.toggle { font-size: 0.9em; padding: 0.5em 0.6em; width: 22em; white-space: nowrap; background: #3d4a80; box-shadow: 0 0.3em 0 #232a52; }
+.toggle { font-size: 0.9em; padding: 0.5em 0.6em; width: 22em; white-space: nowrap; }
 
-/* Кнопка паузи — така сама піксельна кнопка 24×24, 1:1 з пікселями гри (3em = 24 px). */
-#pause-btn {
+/* Піксельні кнопки 24×24: картинку (звичайну/натиснуту) малює js/sprites.js. */
+.pixel-btn {
   position: absolute;
-  right: 0.5em;
-  top: 0;
-  width: 3em;
-  height: 3em;
-  padding: 0;
-  border: 0;
-  box-shadow: none;
-  background: transparent no-repeat center / 100% 100%;
-  image-rendering: pixelated;
-  z-index: 2;
-}
-#pause-btn:active { transform: none; box-shadow: none; }
-
-/* Піксельні кнопки 24×24, показані втричі більшими (9em = 72 px гри). Картинки малює js/sprites.js. */
-#touch button {
-  position: absolute;
-  bottom: 1.2em;
-  width: 9em;
-  height: 9em;
   padding: 0;
   border: 0;
   border-radius: 0;
-  background: transparent no-repeat center / 100% 100%;
   box-shadow: none;
+  background: transparent no-repeat center / 100% 100%;
   image-rendering: pixelated;
-  opacity: 0.85;
   z-index: 2;
   touch-action: none;
 }
-#touch button:active { transform: none; box-shadow: none; }
+.pixel-btn:active { transform: none; box-shadow: none; }
+#pause-btn { right: 0.5em; top: 0; width: 3em; height: 3em; } /* 1:1 з пікселями гри */
+#btn-up, #btn-drop { font-size: 1em; bottom: 1.2em; width: 9em; height: 9em; opacity: 0.85; } /* утричі більші */
 #btn-up { left: 1.4em; }
 #btn-drop { right: 1.4em; }
 

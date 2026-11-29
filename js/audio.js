@@ -47,8 +47,13 @@ function setVolumes(music, sfx) {
   applyVolumes();
 }
 
+// Чи варто взагалі створювати звук: при вимкненому звуці чи нульовій гучності шини — ні.
+function audible(bus) {
+  return AC && !muted && (bus === musicBus ? musicVol : sfxVol) > 0;
+}
+
 function tone(freq, dur, opt = {}) {
-  if (!AC) return;
+  if (!audible(opt.bus)) return;
   const t0 = AC.currentTime + (opt.delay || 0);
   const o = AC.createOscillator();
   const g = AC.createGain();
@@ -65,7 +70,7 @@ function tone(freq, dur, opt = {}) {
 }
 
 function noise(dur, opt = {}) {
-  if (!AC) return;
+  if (!audible(opt.bus)) return;
   if (!noiseBuf) {
     noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
     const d = noiseBuf.getChannelData(0);
@@ -146,10 +151,8 @@ function musicTick() {
   while (nextNoteT < AC.currentTime + 0.15) {
     const [semi, len] = TUNE[noteIdx % TUNE.length];
     const delay = Math.max(0, nextNoteT - AC.currentTime);
-    if (musicVol > 0 && !muted) {
-      tone(note(semi - 12), BEAT * len * 0.9, { vol: 0.025, delay, bus: musicBus });
-      noise(0.05, { filter: 'highpass', freq: 7000, vol: 0.03, delay, bus: musicBus });
-    }
+    tone(note(semi - 12), BEAT * len * 0.9, { vol: 0.025, delay, bus: musicBus });
+    noise(0.05, { filter: 'highpass', freq: 7000, vol: 0.03, delay, bus: musicBus });
     nextNoteT += BEAT * len;
     noteIdx++;
   }

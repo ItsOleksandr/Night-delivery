@@ -9,6 +9,7 @@ const DEFAULT_SETTINGS = {
   controls: IS_TOUCH ? 'buttons' : 'halves',
   vibro: true,
   lang: null, // null — визначити за мовою телефона (js/i18n.js)
+  langChosen: false, // true — гравець сам обрав мову в налаштуваннях
 };
 
 let settings = loadSettings();
@@ -24,7 +25,10 @@ function loadSettings() {
 
 function saveSettings() {
   try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    // мову зберігаємо лише якщо гравець обрав її сам — інакше гра й далі йде за мовою телефона
+    const saved = Object.assign({}, settings);
+    if (!settings.langChosen) saved.lang = null;
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(saved));
   } catch (e) {
     // приватний режим — налаштування діють до перезапуску
   }

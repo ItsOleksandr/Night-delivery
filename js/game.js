@@ -6,11 +6,17 @@ const DURATION = 180;   // 3 хвилини гри = 21:00…00:00
 const START_GIFTS = 15;
 const GIFT_CAP = 40;
 const MAGNET_TIME = 6;  // секунд дії магніту
-// Для тестів: index.html?rockets — ракети з першої секунди, а не з 23:00.
-const TEST_ROCKETS = new URLSearchParams(location.search).has('rockets');
-// Майстерня о 22:00 і 23:00 (секунди гри). index.html?workshop — перша вже на 3-й секунді.
-const WORKSHOP_AT = new URLSearchParams(location.search).has('workshop') ? [3, 120] : [60, 120];
+// Тестові режими: index.html?rockets — феєрверки з першої секунди,
+// index.html?workshop — перша майстерня вже на 3-й секунді.
+const QS = new URLSearchParams(location.search);
+const ROCKETS_AT = QS.has('rockets') ? 0 : 120;           // 23:00
+const WORKSHOP_AT = QS.has('workshop') ? [3, 120] : [60, 120];
+const BOOM_GROW = 70;        // px/с — як швидко росте зона вибуху
+const BOOM_HIT_TIME = 0.35;  // скільки секунд вибух небезпечний
 const FIRE_COLORS = ['#ff5a5f', '#ffd36b', '#8fe3ff', '#9dff8a', '#d58bff'];
+const SMOKE_COLORS = ['#6b6f85', '#8a8ea3', '#565a70'];
+const MAGNET_COLORS = ['#ffd36b', '#ff5a5f', '#fff1a8'];
+const SNOW_COLORS = ['#ffffff', '#dfe8f5'];
 const MESSAGES = [
   [0.5, 'msg_start'],
   [60, 'msg_birds'],
@@ -23,15 +29,19 @@ let G = null;
 function newGame(mode) {
   G = {
     mode, scene: 'fly', wsDone: [false, false], t: 0, anim: 0, camX: 0, speed: 95,
-    y: 130, vy: 0, lift: false,
+    y: 130, vy: 0, lift: false, boxes: [],
     deer: 3, gifts: START_GIFTS, score: 0, combo: 0, delivered: 0,
     houses: [], nextHouseX: 420,
     presents: [], birds: [], pickups: [], rockets: [], parts: [], lost: [],
     inv: 0, shake: 0, dropCd: 0, magnet: 0,
     nextBird: 7, nextPickup: 14, nextRocket: 0, nextSalute: 0,
     msg: '', msgT: 0, msgIdx: 0,
-    ended: false, endT: 0,
+    endT: 0,
   };
+}
+
+function gameOver() {
+  return G.mode === 'win' || G.mode === 'crash';
 }
 
 function clockText() {
@@ -40,8 +50,13 @@ function clockText() {
   return (21 + Math.floor(m / 60)) + ':' + String(m % 60).padStart(2, '0');
 }
 
-function deerX(i) { return G.camX + PX + 38 + i * 24; }
+// Радіус вибуху ракети через t секунд після вибуху (і найбільший небезпечний — для підказки).
+function boomRadius(t) { return 8 + t * BOOM_GROW; }
+
+function deerOffset(i) { return PX + 38 + i * 24; } // екранна x оленя
+function deerX(i) { return G.camX + deerOffset(i); }
 function deerY(i) { return G.y - 16 + Math.round(Math.sin(G.anim * 7 + i * 1.3) * 1.5); }
+function pickupY(p) { return p.y + Math.sin(G.anim * 4) * 3; } // бонус погойдується
 
 function teamBoxes() {
   const boxes = [{ x: G.camX + PX + 3, y: G.y - 14, w: 28, h: 26 }];
@@ -49,8 +64,12 @@ function teamBoxes() {
   return boxes;
 }
 
-function overlap(a, b) {
-  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+// Чи зачіпає прямокутник (x, y, w, h) упряжку.
+function hitsTeam(x, y, w, h) {
+  for (const b of G.boxes) {
+    if (b.x < x + w && b.x + b.w > x && b.y < y + h && b.y + b.h > y) return true;
+  }
+  return false;
 }
 
 function circleHit(b, cx, cy, r) {
@@ -60,10 +79,11 @@ function circleHit(b, cx, cy, r) {
 }
 
 function hitsHouse(box) {
+  const bottom = box.y + box.h;
   for (const h of G.houses) {
     if (h.x - 4 > box.x + box.w || h.x + h.w + 4 < box.x) continue;
-    for (const sx of [box.x, box.x + box.w / 2, box.x + box.w]) {
-      if (box.y + box.h > surfaceY(h, sx)) return true;
+    if (bottom > surfaceY(h, box.x) || bottom > surfaceY(h, box.x + box.w / 2) || bottom > surfaceY(h, box.x + box.w)) {
+      return true;
     }
   }
   return false;
@@ -73,25 +93,28 @@ function hitsHouse(box) {
 function skylineAt(x, w) {
   let y = GROUND;
   for (const h of G.houses) {
-    for (const sx of [x, x + w / 2, x + w]) y = Math.min(y, surfaceY(h, sx));
+    y = Math.min(y, surfaceY(h, x), surfaceY(h, x + w / 2), surfaceY(h, x + w));
   }
   return y;
 }
 
-// vx = G.speed — напис летить разом із санями (для бонусів), 0 — лишається над місцем події.
-function addText(x, y, text, color, vx = 0) {
-  G.parts.push({ x, y, vx, vy: -30, life: 1.1, max: 1.1, text, color, g: 0 });
+function spark(x, y, vx, vy, life, color, g = 0, size = 1) {
+  const p = { x, y, vx, vy, life, max: life, color, g, size };
+  G.parts.push(p);
+  return p;
+}
+
+// follow — напис летить разом із санями (для бонусів), інакше лишається над місцем події.
+function addText(x, y, text, color, follow = false) {
+  G.parts.push({ x, y, vx: 0, vy: -30, life: 1.1, max: 1.1, text, color, g: 0, follow });
 }
 
 function burst(x, y, n, colors, speed, grav, life) {
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2;
     const v = speed * (0.3 + Math.random() * 0.7);
-    G.parts.push({
-      x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
-      life: life * (0.6 + Math.random() * 0.4), max: life,
-      color: pick(colors), g: grav, size: Math.random() < 0.3 ? 2 : 1,
-    });
+    spark(x, y, Math.cos(a) * v, Math.sin(a) * v, life * (0.6 + Math.random() * 0.4), pick(colors), grav,
+      Math.random() < 0.3 ? 2 : 1);
   }
 }
 
@@ -147,7 +170,6 @@ function hurt() {
 
 function endGame(mode) {
   G.mode = mode;
-  G.ended = true;
   G.endT = 0;
   musicStop();
   if (mode === 'win') SFX.win();
@@ -172,7 +194,7 @@ function update(dt) {
     }
     if (G.t >= DURATION) endGame('win');
   }
-  if (G.ended) G.endT += dt;
+  if (gameOver()) G.endT += dt;
   const diff = Math.min(1, G.t / DURATION);
   G.speed = G.mode === 'crash' ? Math.max(0, G.speed - 90 * dt) : 95 + 70 * diff;
   G.camX += G.speed * dt;
@@ -187,6 +209,7 @@ function update(dt) {
     G.msgIdx++;
   }
   updatePlayer(dt);
+  G.boxes = G.mode === 'play' ? teamBoxes() : [];
   updateHouses(diff);
   updatePresents(dt);
   updateHazards(dt, diff);
@@ -208,7 +231,7 @@ function updatePlayer(dt) {
       G.vy += 500 * dt;
       G.y = Math.min(GROUND - 12, G.y + G.vy * dt);
       if (G.y >= GROUND - 12) {
-        burst(G.camX + PX + 16, GROUND, 24, ['#ffffff', '#dfe8f5'], 90, 200, 0.8);
+        burst(G.camX + PX + 16, GROUND, 24, SNOW_COLORS, 90, 200, 0.8);
         SFX.miss();
       }
     }
@@ -242,16 +265,8 @@ function updateHouses(diff) {
   for (const h of G.houses) {
     if (!h.smoke || Math.random() > 0.25) continue;
     const c = h.chimney;
-    G.parts.push({
-      x: c.x + rnd(2, c.w - 2), y: c.top - 2, vx: rnd(-8, 4), vy: rnd(-30, -18),
-      life: 1.6, max: 1.6, color: pick(['#6b6f85', '#8a8ea3', '#565a70']), g: 0, size: 3, smoke: true,
-    });
-    if (Math.random() < 0.15) {
-      G.parts.push({
-        x: c.x + rnd(2, c.w - 2), y: c.top, vx: rnd(-10, 10), vy: rnd(-60, -30),
-        life: 0.6, max: 0.6, color: '#ff9a3d', g: 40, size: 1,
-      });
-    }
+    spark(c.x + rnd(2, c.w - 2), c.top - 2, rnd(-8, 4), rnd(-30, -18), 1.6, pick(SMOKE_COLORS), 0, 3).smoke = true;
+    if (Math.random() < 0.15) spark(c.x + rnd(2, c.w - 2), c.top, rnd(-10, 10), rnd(-60, -30), 0.6, '#ff9a3d', 40);
   }
 }
 
@@ -266,9 +281,7 @@ function updatePresents(dt) {
       const d = Math.max(1, Math.hypot(dx, dy));
       p.vx = dx / d * 240;
       p.vy = dy / d * 240;
-      if (Math.random() < 0.7) {
-        G.parts.push({ x: p.x + 4, y: p.y + 4, vx: rnd(-10, 10), vy: rnd(-10, 10), life: 0.4, max: 0.4, color: pick(['#ffd36b', '#ff5a5f', '#fff1a8']), g: 0, size: 1 });
-      }
+      if (Math.random() < 0.7) spark(p.x + 4, p.y + 4, rnd(-10, 10), rnd(-10, 10), 0.4, pick(MAGNET_COLORS));
     } else {
       p.vx -= p.vx * 0.7 * dt;
       p.vy += 420 * dt;
@@ -284,7 +297,8 @@ function updatePresents(dt) {
         p.dead = true;
         break;
       }
-      if (y > surfaceY(h, x)) {
+      // магнітний подарунок «пролітає» над чужими дахами — інакше б'ється об висотку дорогою до цілі
+      if (y > surfaceY(h, x) && (!p.target || h === p.target)) {
         landed(x, y);
         p.dead = true;
         break;
@@ -326,13 +340,12 @@ function intoChimney(h) {
 
 function landed(x, y) {
   G.combo = 0;
-  burst(x, y, 10, ['#ffffff', '#dfe8f5'], 50, 150, 0.5);
+  burst(x, y, 10, SNOW_COLORS, 50, 150, 0.5);
   SFX.miss();
 }
 
 function updateHazards(dt, diff) {
   const playing = G.mode === 'play';
-  const boxes = playing ? teamBoxes() : [];
 
   G.nextBird -= dt;
   if (playing && G.nextBird <= 0) {
@@ -347,7 +360,7 @@ function updateHazards(dt, diff) {
     b.x += b.vx * dt;
     b.ph += dt;
     b.yy = b.y + Math.sin(b.ph * 3) * 6;
-    if (boxes.some((bx) => overlap(bx, { x: b.x + 1, y: b.yy + 1, w: 7, h: 5 }))) {
+    if (hitsTeam(b.x + 1, b.yy + 1, 7, 5)) {
       hurt();
       b.dead = true;
       burst(b.x + 4, b.yy + 3, 10, ['#f4f6fb', '#bcc6dc'], 60, 80, 0.6);
@@ -355,7 +368,7 @@ function updateHazards(dt, diff) {
   }
   G.birds = G.birds.filter((b) => !b.dead && b.x > G.camX - 30);
 
-  if (playing && (G.t > 120 || TEST_ROCKETS)) {
+  if (playing && G.t >= ROCKETS_AT) {
     G.nextRocket -= dt;
     if (G.nextRocket <= 0) {
       // warn — секунда попередження на землі перед запуском (див. drawRocketGuide)
@@ -364,7 +377,7 @@ function updateHazards(dt, diff) {
         top: rnd(60, 210), color: pick(FIRE_COLORS), boom: -1, warn: 1,
       });
       SFX.fuse();
-      G.nextRocket = rnd(1.6, 3.4 - 1.4 * Math.max(0, G.t - 120) / 60);
+      G.nextRocket = rnd(1.6, 3.4 - 1.4 * (G.t - ROCKETS_AT) / (DURATION - ROCKETS_AT));
     }
   }
   if (G.mode === 'win') {
@@ -381,9 +394,7 @@ function updateHazards(dt, diff) {
       r.warn -= dt;
     } else if (r.boom < 0) {
       r.y += r.vy * dt;
-      if (Math.random() < 0.6) {
-        G.parts.push({ x: r.x, y: r.y + 4, vx: rnd(-6, 6), vy: rnd(10, 30), life: 0.4, max: 0.4, color: '#ffd36b', g: 0, size: 1 });
-      }
+      if (Math.random() < 0.6) spark(r.x, r.y + 4, rnd(-6, 6), rnd(10, 30), 0.4, '#ffd36b');
       if (r.y <= r.top) {
         r.boom = 0;
         burst(r.x, r.y, 40, [r.color, '#ffffff', r.color], 110, 60, 1.1);
@@ -391,11 +402,11 @@ function updateHazards(dt, diff) {
       }
     } else {
       r.boom += dt;
-      const rad = 8 + r.boom * 70;
-      if (r.boom < 0.35 && boxes.some((bx) => circleHit(bx, r.x, r.y, rad))) hurt();
+      const rad = boomRadius(r.boom);
+      if (r.boom < BOOM_HIT_TIME && G.boxes.some((bx) => circleHit(bx, r.x, r.y, rad))) hurt();
     }
   }
-  G.rockets = G.rockets.filter((r) => r.boom < 0.4 && r.x > G.camX - 40);
+  G.rockets = G.rockets.filter((r) => r.boom < BOOM_HIT_TIME + 0.05 && r.x > G.camX - 40);
 }
 
 function updatePickups(dt) {
@@ -409,22 +420,20 @@ function updatePickups(dt) {
     G.pickups.push({ type, x, y: Math.min(rnd(SKY_TOP, 170), skylineAt(x - 4, 24) - 30) });
     G.nextPickup = rnd(11, 17);
   }
-  const boxes = teamBoxes();
   for (const p of G.pickups) {
-    const pb = { x: p.x - 2, y: p.y - 2 + Math.sin(G.anim * 4) * 3, w: 16, h: 16 };
-    if (!boxes.some((b) => overlap(b, pb))) continue;
+    if (!hitsTeam(p.x - 2, pickupY(p) - 2, 16, 16)) continue;
     p.dead = true;
     SFX.pickup();
     const tx = G.camX + PX + 110; // по центру над упряжкою, щоб довгий напис влазив
     if (p.type === 'bag') {
       G.gifts = Math.min(GIFT_CAP, G.gifts + 6);
-      addText(tx, p.y - 8, t('gifts_plus'), '#ffd36b', G.speed);
+      addText(tx, p.y - 8, t('gifts_plus'), '#ffd36b', true);
     } else if (p.type === 'magnet') {
       G.magnet = MAGNET_TIME;
-      addText(tx, p.y - 8, t('magnet_on'), '#ff8a8a', G.speed);
+      addText(tx, p.y - 8, t('magnet_on'), '#ff8a8a', true);
     } else {
       G.deer = Math.min(3, G.deer + 1);
-      addText(tx, p.y - 8, t('deer_back'), '#8fe3ff', G.speed);
+      addText(tx, p.y - 8, t('deer_back'), '#8fe3ff', true);
     }
     burst(p.x + 6, p.y + 6, 16, ['#ffd36b', '#fff1a8'], 70, 0, 0.6);
   }
@@ -432,13 +441,17 @@ function updatePickups(dt) {
 }
 
 function updateParts(dt) {
+  // мертві частинки прибираються на місці, без нового масиву щокадру
+  let n = 0;
   for (const p of G.parts) {
     p.life -= dt;
-    p.vy += (p.g || 0) * dt;
-    p.x += p.vx * dt;
+    if (p.life <= 0) continue;
+    p.vy += p.g * dt;
+    p.x += (p.follow ? G.speed : p.vx) * dt;
     p.y += p.vy * dt;
+    G.parts[n++] = p;
   }
-  G.parts = G.parts.filter((p) => p.life > 0);
+  G.parts.length = n;
   for (const d of G.lost) {
     d.vy += 300 * dt;
     d.x += d.vx * dt;

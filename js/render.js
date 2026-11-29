@@ -27,12 +27,7 @@ function makeMoon() {
       g.fillRect(x, y, 1, 1);
     }
   }
-  g.fillStyle = '#eadcb2';
-  for (const [cx, cy, r] of [[15, 17, 3], [26, 25, 4], [18, 28, 2], [27, 14, 2]]) {
-    for (let y = -r; y <= r; y++) {
-      for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r) g.fillRect(cx + x, cy + y, 1, 1);
-    }
-  }
+  for (const [cx, cy, r] of [[15, 17, 3], [26, 25, 4], [18, 28, 2], [27, 14, 2]]) pixelCircle(g, cx, cy, r, '#eadcb2');
   return c;
 }
 
@@ -126,80 +121,105 @@ function txt(ctx, s, x, y, color, size = 8, align = 'left') {
   ctx.fillText(s, x, y);
 }
 
-function drawWindow(ctx, h, wd) {
+function drawWindow(g, h, wd) {
   if (wd.tree) {
-    ctx.fillStyle = '#ffb347';
-    ctx.fillRect(wd.x, wd.y, 7, 9);
-    ctx.fillStyle = '#2f8f4a';
+    g.fillStyle = '#ffb347';
+    g.fillRect(wd.x, wd.y, 7, 9);
+    g.fillStyle = '#2f8f4a';
     for (let i = 0; i < 6; i++) {
       const hw = Math.floor(i / 2);
-      ctx.fillRect(wd.x + 3 - hw, wd.y + 2 + i, 1 + hw * 2, 1);
+      g.fillRect(wd.x + 3 - hw, wd.y + 2 + i, 1 + hw * 2, 1);
     }
-    ctx.fillStyle = '#fff1a8';
-    ctx.fillRect(wd.x + 3, wd.y + 1, 1, 1);
-    ctx.fillStyle = Math.floor(G.anim * 3) % 2 ? '#ff5a5f' : '#8fe3ff';
-    ctx.fillRect(wd.x + 2, wd.y + 5, 1, 1);
-    ctx.fillRect(wd.x + 4, wd.y + 7, 1, 1);
+    g.fillStyle = '#fff1a8';
+    g.fillRect(wd.x + 3, wd.y + 1, 1, 1);
   } else {
-    ctx.fillStyle = wd.lit ? '#ffd36b' : '#262040';
-    ctx.fillRect(wd.x, wd.y, 7, 9);
-    ctx.fillStyle = h.wall;
-    ctx.fillRect(wd.x + 3, wd.y, 1, 9);
-    ctx.fillRect(wd.x, wd.y + 4, 7, 1);
+    g.fillStyle = wd.lit ? '#ffd36b' : '#262040';
+    g.fillRect(wd.x, wd.y, 7, 9);
+    g.fillStyle = h.wall;
+    g.fillRect(wd.x + 3, wd.y, 1, 9);
+    g.fillRect(wd.x, wd.y + 4, 7, 1);
   }
-  ctx.fillStyle = '#e9f0fb';
-  ctx.fillRect(wd.x - 1, wd.y + 9, 9, 1);
+  g.fillStyle = '#e9f0fb';
+  g.fillRect(wd.x - 1, wd.y + 9, 9, 1);
 }
 
-function drawHouse(ctx, h) {
-  ctx.fillStyle = PAL.K;
-  ctx.fillRect(h.x - 1, h.top - 1, h.w + 2, h.h + 1);
-  ctx.fillStyle = h.wall;
-  ctx.fillRect(h.x, h.top, h.w, h.h);
-  ctx.fillStyle = 'rgba(0,0,0,0.25)';
-  ctx.fillRect(h.x + h.w - 3, h.top, 3, h.h);
-  for (const wd of h.windows) drawWindow(ctx, h, wd);
+// Нерухома частина будинку (стіни, вікна, дах, димар) — малюється один раз у світових координатах.
+function drawHouseStatic(g, h) {
+  g.fillStyle = PAL.K;
+  g.fillRect(h.x - 1, h.top - 1, h.w + 2, h.h + 1);
+  g.fillStyle = h.wall;
+  g.fillRect(h.x, h.top, h.w, h.h);
+  g.fillStyle = 'rgba(0,0,0,0.25)';
+  g.fillRect(h.x + h.w - 3, h.top, 3, h.h);
+  for (const wd of h.windows) drawWindow(g, h, wd);
 
   if (h.gable) {
     for (let xx = h.x - 3; xx < h.x + h.w + 3; xx++) {
       const ry = Math.round(roofY(h, xx + 0.5));
-      ctx.fillStyle = h.roof;
-      ctx.fillRect(xx, ry, 1, h.top - ry + 2);
-      ctx.fillStyle = '#e9f0fb';
-      ctx.fillRect(xx, ry, 1, 3);
+      g.fillStyle = h.roof;
+      g.fillRect(xx, ry, 1, h.top - ry + 2);
+      g.fillStyle = '#e9f0fb';
+      g.fillRect(xx, ry, 1, 3);
     }
   } else {
-    ctx.fillStyle = '#e9f0fb';
-    ctx.fillRect(h.x - 2, h.top - 2, h.w + 4, 3);
+    g.fillStyle = '#e9f0fb';
+    g.fillRect(h.x - 2, h.top - 2, h.w + 4, 3);
   }
 
   const c = h.chimney;
   if (!c) return;
   const bottom = Math.round(Math.max(roofY(h, c.x), roofY(h, c.x + c.w))) + 2;
-  ctx.fillStyle = PAL.K;
-  ctx.fillRect(c.x - 1, c.top, c.w + 2, bottom - c.top);
-  ctx.fillStyle = '#6e3a30';
-  ctx.fillRect(c.x, c.top + 1, c.w, bottom - c.top - 1);
-  ctx.fillStyle = '#5a2d26';
-  for (let yy = c.top + 4; yy < bottom; yy += 3) ctx.fillRect(c.x, yy, c.w, 1);
-  ctx.fillStyle = '#4a2620';
-  ctx.fillRect(c.x - 1, c.top, c.w + 2, 2);
+  g.fillStyle = PAL.K;
+  g.fillRect(c.x - 1, c.top, c.w + 2, bottom - c.top);
+  g.fillStyle = '#6e3a30';
+  g.fillRect(c.x, c.top + 1, c.w, bottom - c.top - 1);
+  g.fillStyle = '#5a2d26';
+  for (let yy = c.top + 4; yy < bottom; yy += 3) g.fillRect(c.x, yy, c.w, 1);
+  g.fillStyle = '#4a2620';
+  g.fillRect(c.x - 1, c.top, c.w + 2, 2);
   if (h.smoke) {
-    ctx.fillStyle = '#ff8a3d';
-    ctx.fillRect(c.x + 1, c.top, c.w - 2, 1);
+    g.fillStyle = '#ff8a3d';
+    g.fillRect(c.x + 1, c.top, c.w - 2, 1);
   } else {
-    ctx.fillStyle = '#e9f0fb';
-    ctx.fillRect(c.x - 1, c.top - 2, c.w + 2, 2);
+    g.fillStyle = '#e9f0fb';
+    g.fillRect(c.x - 1, c.top - 2, c.w + 2, 2);
   }
+}
+
+function makeHouseImage(h) {
+  const top = Math.min(h.top - h.roofH, h.chimney ? h.chimney.top : h.top) - 4;
+  h.imgX = h.x - 4;
+  h.imgY = top;
+  h.img = makeCanvas(h.w + 8, GROUND - top);
+  const g = h.img.getContext('2d');
+  g.translate(-h.imgX, -h.imgY);
+  drawHouseStatic(g, h);
+  h.treeWin = h.windows.find((wd) => wd.tree);
+}
+
+// Жовта стрілка «сюди» (над димарем, що чекає, і над іграшкою в майстерні).
+function drawDownArrow(ctx, x, y, big) {
+  const shaftW = big ? 3 : 2;
+  const shaftH = big ? 5 : 4;
+  ctx.fillStyle = '#ffd36b';
+  ctx.fillRect(x - Math.floor(shaftW / 2), y, shaftW, shaftH);
+  (big ? [9, 7, 5, 3] : [6, 4, 2]).forEach((w, i) => ctx.fillRect(x - Math.floor(w / 2), y + shaftH + i, w, 1));
+}
+
+function drawHouse(ctx, h) {
+  if (!h.img) makeHouseImage(h);
+  ctx.drawImage(h.img, h.imgX, h.imgY);
+  const wd = h.treeWin;
+  if (wd) {
+    ctx.fillStyle = Math.floor(G.anim * 3) % 2 ? '#ff5a5f' : '#8fe3ff';
+    ctx.fillRect(wd.x + 2, wd.y + 5, 1, 1);
+    ctx.fillRect(wd.x + 4, wd.y + 7, 1, 1);
+  }
+  const c = h.chimney;
+  if (!c) return;
   const mx = c.x + c.w / 2;
   if (h.waiting && !h.delivered) {
-    // стрілка «чекають подарунок»
-    const ay = Math.round(c.top - 14 + Math.sin(G.anim * 5) * 2);
-    ctx.fillStyle = '#ffd36b';
-    ctx.fillRect(mx - 1, ay, 2, 4);
-    ctx.fillRect(mx - 3, ay + 4, 6, 1);
-    ctx.fillRect(mx - 2, ay + 5, 4, 1);
-    ctx.fillRect(mx - 1, ay + 6, 2, 1);
+    drawDownArrow(ctx, mx, Math.round(c.top - 14 + Math.sin(G.anim * 5) * 2), false);
   } else if (h.delivered) {
     ctx.fillStyle = '#7be38a';
     ctx.fillRect(mx - 3, c.top - 8, 1, 1);
@@ -229,9 +249,9 @@ function drawRocketGuide(ctx, r) {
   ctx.globalAlpha = 0.45 + 0.4 * ready;
   ctx.fillStyle = r.color;
   for (let y = GROUND - 8; y > top; y -= 5) ctx.fillRect(x, y, 1, 3);
-  const R = 32; // найбільший радіус небезпечного вибуху (game.js: 8 + 0.35 * 70)
-  for (let k = 0; k < 40; k++) {
-    const a = k / 40 * Math.PI * 2 + G.anim;
+  const R = boomRadius(BOOM_HIT_TIME);
+  for (let k = 0; k < 24; k++) {
+    const a = k / 24 * Math.PI * 2 + G.anim;
     ctx.fillRect(Math.round(x + Math.cos(a) * R), Math.round(top + Math.sin(a) * R), 1, 1);
   }
   ctx.fillRect(x - 2, top, 5, 1);
@@ -241,7 +261,7 @@ function drawRocketGuide(ctx, r) {
 
 function drawPickup(ctx, p) {
   const x = Math.round(p.x);
-  const y = Math.round(p.y + Math.sin(G.anim * 4) * 3);
+  const y = Math.round(pickupY(p));
   if (p.type === 'bag') {
     ctx.drawImage(SPR.gifts[0], x, y + 5);
     ctx.drawImage(SPR.gifts[1], x + 6, y + 5);
@@ -267,8 +287,7 @@ function drawParts(ctx) {
     }
     ctx.globalAlpha = p.smoke ? 0.5 * p.life / p.max : Math.min(1, p.life / p.max * 1.5);
     ctx.fillStyle = p.color;
-    const s = p.size || 1;
-    ctx.fillRect(Math.round(p.x), Math.round(p.y), s, s);
+    ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
   }
   ctx.globalAlpha = 1;
 }
@@ -278,13 +297,11 @@ function drawTeam(ctx, ox, oy) {
   const x = PX + ox;
   const y = Math.round(G.y) + oy;
   for (let i = G.deer - 1; i >= 0; i--) {
-    const dx = PX + 38 + i * 24 + ox;
-    const dy = deerY(i) + oy;
-    pixelLine(ctx, x + 30, y + 4, dx + 22, dy + 15, '#e9b949');
+    pixelLine(ctx, x + 30, y + 4, deerOffset(i) + ox + 22, deerY(i) + oy + 15, '#e9b949');
   }
   for (let i = G.deer - 1; i >= 0; i--) {
     const frame = Math.floor(G.anim * 6 + i) % 2 ? SPR.deerA : SPR.deerB;
-    ctx.drawImage(frame, PX + 38 + i * 24 + ox, Math.round(deerY(i)) + oy);
+    ctx.drawImage(frame, deerOffset(i) + ox, Math.round(deerY(i)) + oy);
   }
   ctx.drawImage(SPR.moroz, x + 1, y - 19);
   ctx.drawImage(SPR.sleigh, x, y);
@@ -299,6 +316,19 @@ function drawDeerIcons(ctx) {
   ctx.globalAlpha = 1;
 }
 
+function drawGiftCounter(ctx, text, color) {
+  ctx.drawImage(SPR.gifts[0], 448, 6);
+  txt(ctx, text, 460, 8, color);
+}
+
+// Смуга-таймер: темна рамка і заливка частки frac (0…1).
+function drawBar(ctx, x, y, w, h, frac, color) {
+  ctx.fillStyle = PAL.K;
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = color;
+  ctx.fillRect(x + 1, y + 1, Math.ceil((w - 2) * frac), h - 2);
+}
+
 function drawHUD(ctx) {
   if (G.mode === 'title') return;
   // тонка смуга вгорі, щоб не перекривати небо, де літають сани
@@ -308,13 +338,9 @@ function drawHUD(ctx) {
   txt(ctx, clockText(), W / 2, 4, '#ffd36b', 16, 'center');
   if (G.magnet > 0) {
     ctx.drawImage(SPR.magnet, 396, 6);
-    ctx.fillStyle = '#1c1424';
-    ctx.fillRect(408, 10, 26, 4);
-    ctx.fillStyle = '#ff5a5f';
-    ctx.fillRect(409, 11, Math.ceil(24 * G.magnet / MAGNET_TIME), 2);
+    drawBar(ctx, 408, 10, 26, 4, G.magnet / MAGNET_TIME, '#ff5a5f');
   }
-  ctx.drawImage(SPR.gifts[0], 448, 6);
-  txt(ctx, '×' + G.gifts, 460, 8, G.gifts ? '#f4f6fb' : '#ff7a7a');
+  drawGiftCounter(ctx, '×' + G.gifts, G.gifts ? '#f4f6fb' : '#ff7a7a');
   drawDeerIcons(ctx);
   if (G.combo >= 1 && G.mode === 'play') {
     txt(ctx, t('combo', Math.min(5, 1 + G.combo)), W / 2, HUD_H + 6, '#8fe3ff', 8, 'center');
@@ -328,12 +354,14 @@ function render(ctx) {
     return;
   }
   ctx.drawImage(SKY, 0, 0);
+  // зорі мерехтять: яскраві білим, решта блакитним, частина згасла
+  ctx.fillStyle = '#9aa4d8';
   for (const s of STARS) {
     const a = Math.sin(G.anim * 2 + s.p);
-    if (a < -0.3) continue;
-    ctx.fillStyle = a > 0.7 ? '#ffffff' : '#9aa4d8';
-    ctx.fillRect(s.x, s.y, 1, 1);
+    if (a >= -0.3 && a <= 0.7) ctx.fillRect(s.x, s.y, 1, 1);
   }
+  ctx.fillStyle = '#ffffff';
+  for (const s of STARS) if (Math.sin(G.anim * 2 + s.p) > 0.7) ctx.fillRect(s.x, s.y, 1, 1);
   ctx.drawImage(MOON, 520, HUD_H + 10);
   tile(ctx, HILLS, 800, G.camX * 0.1);
   tile(ctx, CITY, 960, G.camX * 0.3);
@@ -375,9 +403,11 @@ function render(ctx) {
   ctx.restore();
 
   ctx.fillStyle = '#ffffff';
-  for (const f of FLAKES) {
-    ctx.globalAlpha = f.s === 2 ? 0.9 : 0.6;
-    ctx.fillRect(Math.round(f.x + Math.sin(f.p * 2) * 2), Math.round(f.y), f.s, f.s);
+  for (const size of [1, 2]) {
+    ctx.globalAlpha = size === 2 ? 0.9 : 0.6;
+    for (const f of FLAKES) {
+      if (f.s === size) ctx.fillRect(Math.round(f.x + Math.sin(f.p * 2) * 2), Math.round(f.y), size, size);
+    }
   }
   ctx.globalAlpha = 1;
   drawHUD(ctx);

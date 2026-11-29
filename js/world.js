@@ -13,6 +13,13 @@ const ROOF_COLORS = ['#2e2338', '#3a2a2a', '#2a3245'];
 function rnd(a, b) { return a + Math.random() * (b - a); }
 function rndi(a, b) { return Math.floor(rnd(a, b + 1)); }
 function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
 
 function makeHouse(x, diff) {
   const tall = diff > 0.25 && Math.random() < 0.12 + diff * 0.15;
@@ -55,11 +62,7 @@ function makeHouse(x, diff) {
       });
     }
   }
-  if (house.waiting) {
-    const low = house.windows.filter((wd) => wd.y === house.top + 8 + (rows - 1) * 20);
-    const wd = pick(low);
-    wd.tree = true;
-  }
+  if (house.waiting) house.windows[(rows - 1) * cols + rndi(0, cols - 1)].tree = true; // вікно в нижньому ряду
   return house;
 }
 

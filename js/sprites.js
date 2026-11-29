@@ -1,5 +1,5 @@
 'use strict';
-// Піксельні спрайти. Дід Мороз і олень — ті самі, що в art-test/pixel_art.py.
+// Піксельні спрайти. Дід Мороз, олень і сани — ті самі, що в tools/pixel_art.py і tools/store_art.py.
 
 const PAL = {
   K: '#1c1424', R: '#c3313a', r: '#86202b', H: '#e85a5f', M: '#8f1d2a',
@@ -118,6 +118,15 @@ const BELL = [
   'yyyyyyy',
   '...y...',
 ];
+
+// Зафарбоване піксельне коло (без згладжування).
+function pixelCircle(ctx, cx, cy, r, color) {
+  ctx.fillStyle = color;
+  for (let y = -r; y <= r; y++) {
+    const half = Math.floor(Math.sqrt(r * r - y * y));
+    ctx.fillRect(cx - half, cy + y, half * 2 + 1, 1);
+  }
+}
 
 function makeCanvas(w, h) {
   const c = document.createElement('canvas');
