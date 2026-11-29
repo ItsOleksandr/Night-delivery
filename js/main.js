@@ -34,11 +34,22 @@ let settingsBack = 'title';   // куди повертатися з налашт
 let keyLift = false;
 const pointerLift = new Set();
 
+// Підлаштувати гру під екран: ширина ігрового поля — під пропорції телефона (див. screenWidth),
+// плюс відступи від вирізу камери, щоб рахунок і кнопки не ховалися під нею.
 function fit() {
+  W = screenWidth();
+  if (canvas.width !== W) {
+    canvas.width = W; // скидає стан контексту
+    ctx.imageSmoothingEnabled = false;
+    rebuildScreen();
+  }
   const s = Math.min(innerWidth / W, innerHeight / H);
   wrap.style.width = Math.floor(W * s) + 'px';
   wrap.style.height = Math.floor(H * s) + 'px';
   wrap.style.fontSize = (8 * s) + 'px';
+  const safe = getComputedStyle($('safe'));
+  SAFE_L = (parseFloat(safe.paddingLeft) || 0) / s;
+  SAFE_R = (parseFloat(safe.paddingRight) || 0) / s;
 }
 
 function show(name) {
@@ -270,7 +281,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-ROOM = makeRoom(); // кімнату майстерні готуємо заздалегідь, щоб вхід у неї не підвисав
+rebuildScreen(); // небо, зорі й кімнату майстерні готуємо заздалегідь, щоб вхід у неї не підвисав
 pressBtn(btnDrop, BUTTON_IMAGES.drop, false);
 pressBtn(pauseBtn, BUTTON_IMAGES.pause, false);
 applySettings();

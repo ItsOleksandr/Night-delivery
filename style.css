@@ -31,6 +31,7 @@ canvas {
   image-rendering: crisp-edges;
 }
 .panel {
+  font-size: 1.2em; /* меню на 20% більші за базовий розмір */
   position: absolute;
   inset: 0;
   display: flex;
@@ -75,7 +76,7 @@ button.alt:active { box-shadow: 0 0.1em 0 #232a52; }
   align-items: center;
   gap: 1em;
   font-size: 0.9em;
-  margin-bottom: 1.2em;
+  margin-bottom: 0.9em;
 }
 .slider { display: flex; align-items: center; gap: 1em; width: 20em; }
 .opt input[type=range] { flex: 1; min-width: 0; margin: 0; accent-color: #ffd36b; }
@@ -95,10 +96,18 @@ button.alt:active { box-shadow: 0 0.1em 0 #232a52; }
   touch-action: none;
 }
 .pixel-btn:active { transform: none; box-shadow: none; }
-#pause-btn { right: 0.5em; top: 0; width: 3em; height: 3em; } /* 1:1 з пікселями гри */
+#pause-btn { right: calc(0.4em + env(safe-area-inset-right)); top: 0; width: 3.75em; height: 3.75em; } /* = висоті верхньої смуги */
 #btn-up, #btn-drop { font-size: 1em; bottom: 1.2em; width: 9em; height: 9em; opacity: 0.85; } /* утричі більші */
-#btn-up { left: 1.4em; }
-#btn-drop { right: 1.4em; }
+#btn-up { left: calc(1.4em + env(safe-area-inset-left)); }
+#btn-drop { right: calc(1.4em + env(safe-area-inset-right)); }
+
+/* Невидимий «зонд»: main.js читає з нього розмір вирізу камери. */
+#safe {
+  position: fixed;
+  visibility: hidden;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
 
 #rotate {
   display: none;

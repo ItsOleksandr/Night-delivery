@@ -417,11 +417,11 @@ function updatePickups(dt) {
     let type = Math.random() < 0.35 ? 'magnet' : 'bag';
     if (G.deer < 3 && Math.random() < 0.4) type = 'bell';
     const x = G.camX + W + 20;
-    G.pickups.push({ type, x, y: Math.min(rnd(SKY_TOP, 170), skylineAt(x - 4, 24) - 30) });
+    G.pickups.push({ type, x, y: Math.min(rnd(SKY_TOP, 170), skylineAt(x - 4, 36) - 44) });
     G.nextPickup = rnd(11, 17);
   }
   for (const p of G.pickups) {
-    if (!hitsTeam(p.x - 2, pickupY(p) - 2, 16, 16)) continue;
+    if (!hitsTeam(p.x - 2, pickupY(p) - 2, 30, 30)) continue;
     p.dead = true;
     SFX.pickup();
     const tx = G.camX + PX + 110; // по центру над упряжкою, щоб довгий напис влазив
@@ -435,7 +435,7 @@ function updatePickups(dt) {
       G.deer = Math.min(3, G.deer + 1);
       addText(tx, p.y - 8, t('deer_back'), '#8fe3ff', true);
     }
-    burst(p.x + 6, p.y + 6, 16, ['#ffd36b', '#fff1a8'], 70, 0, 0.6);
+    burst(p.x + 13, p.y + 13, 16, ['#ffd36b', '#fff1a8'], 70, 0, 0.6);
   }
   G.pickups = G.pickups.filter((p) => !p.dead && p.x > G.camX - 30);
 }

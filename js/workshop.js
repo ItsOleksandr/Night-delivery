@@ -130,6 +130,10 @@ function drawToy(ctx, toy, cx, bottom, scale) {
 
 // --- кімната: статична частина малюється один раз, поверх — вогонь, вогники, сніг ---
 
+// Кімната розрахована на ширину 640; на ширших екранах стіни й підлога тягнуться на всю ширину,
+// а камін, ялинка, мішки й конвеєр стоять по центру — зсунуті на wsOffset().
+function wsOffset() { return Math.round((W - MIN_W) / 2); }
+
 const TREE_X = 585;   // ялинка праворуч
 const TREE_TOP = 146;
 let ROOM = null;
@@ -162,6 +166,8 @@ function makeRoom() {
     for (let x = (r % 2) * 40; x < W; x += 80) box(x, y, 1, 10, '#5a3a26');
   }
   box(0, 299, W, 2, '#2a1a12');
+  g.save();
+  g.translate(wsOffset(), 0);
   // килим під мішками
   box(100, 305, 440, 42, '#5a1420');
   box(103, 308, 434, 36, '#c3313a');
@@ -240,6 +246,7 @@ function makeRoom() {
     if (k % 2) box(x, TREE_TOP + yy, 3, 3, balls[k % balls.length]);
     else TREE_LIGHTS.push([x, TREE_TOP + yy]);
   }
+  g.restore();
   // гілки гірлянди (лампочки блимають — їх малює drawRoom)
   for (let x = 0; x < W; x++) box(x, garlandY(x) - 2, 1, 5, x % 3 ? '#2f8f4a' : '#1f5f33');
   // тепле затемнення по краях
@@ -255,6 +262,8 @@ function garlandY(x) { return 34 + Math.round(Math.sin(x / 40) * 6); }
 
 function drawRoom(ctx) {
   ctx.drawImage(ROOM, 0, 0);
+  ctx.save();
+  ctx.translate(wsOffset(), 0);
   // сніг за вікнами
   ctx.fillStyle = '#ffffff';
   for (const wx of [30, 530]) {
@@ -289,6 +298,7 @@ function drawRoom(ctx) {
   ctx.fillRect(TREE_X - 4, TREE_TOP - 6, 9, 3);
   ctx.fillStyle = glow ? '#fff1a8' : '#e9b949';
   ctx.fillRect(TREE_X, TREE_TOP - 5, 1, 1);
+  ctx.restore();
   // лампочки гірлянди
   for (let x = 10, k = 0; x < W; x += 20, k++) {
     const y = garlandY(x);
@@ -340,25 +350,32 @@ function drawSack(ctx, s) {
 }
 
 function drawWorkshopHUD(ctx) {
-  ctx.fillStyle = 'rgba(12,16,40,0.7)';
-  ctx.fillRect(0, 0, W, HUD_H);
-  txt(ctx, t('ws_title'), 10, 8, '#ffd36b');
-  drawBar(ctx, 220, 7, 200, 10, WS.left / WS_SORT_TIME, WS.left < 5 ? '#ff5a5f' : '#7be38a');
+  beginUI(ctx);
+  const left = uiLeft() + 8;
+  txt(ctx, t('ws_title'), left, 8, '#ffd36b');
+  const barX = left + 84;
+  drawBar(ctx, barX, 7, uiRight() - 172 - barX, 10, WS.left / WS_SORT_TIME, WS.left < 5 ? '#ff5a5f' : '#7be38a');
   drawGiftCounter(ctx, '+' + WS.packed, '#ffd36b');
   drawDeerIcons(ctx);
-  txt(ctx, t('ws_rule_' + WS.rule), W / 2, 54, '#ffffff', 8, 'center');
+  txt(ctx, t('ws_rule_' + WS.rule), uiMid(), HUD_H + 20, '#ffffff', 8, 'center');
+  ctx.restore();
 }
 
 function drawCurtain(ctx, title, sub) {
   ctx.fillStyle = 'rgba(10,14,36,0.75)';
   ctx.fillRect(0, 110, W, 100);
-  txt(ctx, title, W / 2, 130, '#ffd36b', 16, 'center');
-  txt(ctx, sub, W / 2, 166, '#f4f6fb', 8, 'center');
-  if (WS.phase === 'intro') txt(ctx, t('ws_hint'), W / 2, 186, '#8fe3ff', 8, 'center');
+  ctx.save();
+  ctx.scale(UI, UI);
+  txt(ctx, title, uiMid(), 98, '#ffd36b', 16, 'center');
+  txt(ctx, sub, uiMid(), 128, '#f4f6fb', 8, 'center');
+  if (WS.phase === 'intro') txt(ctx, t('ws_hint'), uiMid(), 144, '#8fe3ff', 8, 'center');
+  ctx.restore();
 }
 
 function drawWorkshop(ctx) {
   drawRoom(ctx);
+  ctx.save();
+  ctx.translate(wsOffset(), 0);
   drawBelt(ctx);
   for (let s = 0; s < 3; s++) drawSack(ctx, s);
   // черга менша й тьмяніша, поточна іграшка — велика, зі стрілкою над нею
@@ -376,6 +393,7 @@ function drawWorkshop(ctx) {
     drawToy(ctx, f.toy, x, y, 4 - p * 2);
   }
   drawParts(ctx);
+  ctx.restore();
   drawWorkshopHUD(ctx);
   if (WS.phase === 'intro') drawCurtain(ctx, t('ws_title'), t('ws_rule_' + WS.rule));
   if (WS.phase === 'done') drawCurtain(ctx, t('ws_done', WS.packed), t('ws_continue'));

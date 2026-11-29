@@ -66,11 +66,22 @@ function makeCity() {
   return c;
 }
 
-const SKY = makeSky();
+function makeStars() {
+  return Array.from({ length: Math.round(90 * W / MIN_W) }, () => ({ x: rndi(0, W - 1), y: rndi(0, 200), p: rnd(0, 6) }));
+}
+
 const MOON = makeMoon();
 const HILLS = makeHills();
 const CITY = makeCity();
-const STARS = Array.from({ length: 90 }, () => ({ x: rndi(0, W - 1), y: rndi(0, 200), p: rnd(0, 6) }));
+let SKY = null;   // залежать від ширини екрана — див. rebuildScreen
+let STARS = [];
+
+// Перебудувати все, що залежить від ширини екрана (при запуску і повороті телефона).
+function rebuildScreen() {
+  SKY = makeSky();
+  STARS = makeStars();
+  ROOM = makeRoom();
+}
 const FLAKES = Array.from({ length: 110 }, () => ({
   x: rnd(0, W), y: rnd(0, H), v: rnd(15, 40), s: Math.random() < 0.2 ? 2 : 1, p: rnd(0, 6),
 }));
@@ -89,9 +100,7 @@ function updateSnow(dt) {
 }
 
 function tile(ctx, img, tw, off) {
-  const o = Math.round(off % tw);
-  ctx.drawImage(img, -o, 0);
-  ctx.drawImage(img, tw - o, 0);
+  for (let x = -Math.round(off % tw); x < W; x += tw) ctx.drawImage(img, x, 0);
 }
 
 function pixelLine(ctx, x0, y0, x1, y1, color) {
@@ -262,19 +271,20 @@ function drawRocketGuide(ctx, r) {
 function drawPickup(ctx, p) {
   const x = Math.round(p.x);
   const y = Math.round(pickupY(p));
+  const big = (spr, dx, dy) => ctx.drawImage(spr, x + dx * 2, y + dy * 2, spr.width * 2, spr.height * 2);
   if (p.type === 'bag') {
-    ctx.drawImage(SPR.gifts[0], x, y + 5);
-    ctx.drawImage(SPR.gifts[1], x + 6, y + 5);
-    ctx.drawImage(SPR.gifts[2], x + 3, y);
+    big(SPR.gifts[0], 0, 5);
+    big(SPR.gifts[1], 6, 5);
+    big(SPR.gifts[2], 3, 0);
   } else if (p.type === 'magnet') {
-    ctx.drawImage(SPR.magnet, x + 2, y + 2);
+    big(SPR.magnet, 2, 2);
   } else {
-    ctx.drawImage(SPR.bell, x + 2, y + 1);
+    big(SPR.bell, 2, 1);
   }
   ctx.fillStyle = '#fff1a8';
   for (let k = 0; k < 4; k++) {
     const a = G.anim * 3 + k * Math.PI / 2;
-    ctx.fillRect(Math.round(x + 7 + Math.cos(a) * 12), Math.round(y + 7 + Math.sin(a) * 12), 1, 1);
+    ctx.fillRect(Math.round(x + 14 + Math.cos(a) * 22), Math.round(y + 14 + Math.sin(a) * 22), 2, 2);
   }
 }
 
@@ -307,18 +317,33 @@ function drawTeam(ctx, ox, oy) {
   ctx.drawImage(SPR.sleigh, x, y);
 }
 
+// Верхня смуга малюється в «пікселях інтерфейсу» (у UI разів більших за ігрові).
+// uiLeft/uiRight — межі без вирізу камери, uiMid — центр.
+function uiLeft() { return SAFE_L / UI; }
+function uiRight() { return (W - SAFE_R) / UI; }
+function uiMid() { return W / 2 / UI; }
+
+function beginUI(ctx) {
+  ctx.fillStyle = 'rgba(12,16,40,0.65)';
+  ctx.fillRect(0, 0, W, HUD_PX);
+  ctx.save();
+  ctx.scale(UI, UI);
+}
+
 // Олені-життя у верхній смузі: живі яскраві, втрачені напівпрозорі.
 function drawDeerIcons(ctx) {
+  const x = uiRight() - 96;
   for (let i = 0; i < 3; i++) {
     ctx.globalAlpha = i < G.deer ? 1 : 0.25;
-    ctx.drawImage(SPR.deerA, 19, 0, 14, 14, 516 + i * 18, 5, 14, 14);
+    ctx.drawImage(SPR.deerA, 19, 0, 14, 14, x + i * 18, 5, 14, 14);
   }
   ctx.globalAlpha = 1;
 }
 
 function drawGiftCounter(ctx, text, color) {
-  ctx.drawImage(SPR.gifts[0], 448, 6);
-  txt(ctx, text, 460, 8, color);
+  const x = uiRight() - 160;
+  ctx.drawImage(SPR.gifts[0], x, 6);
+  txt(ctx, text, x + 12, 8, color);
 }
 
 // Смуга-таймер: темна рамка і заливка частки frac (0…1).
@@ -332,20 +357,21 @@ function drawBar(ctx, x, y, w, h, frac, color) {
 function drawHUD(ctx) {
   if (G.mode === 'title') return;
   // тонка смуга вгорі, щоб не перекривати небо, де літають сани
-  ctx.fillStyle = 'rgba(12,16,40,0.6)';
-  ctx.fillRect(0, 0, W, HUD_H);
-  txt(ctx, t('hud_score', G.score), 10, 8, '#f4f6fb');
-  txt(ctx, clockText(), W / 2, 4, '#ffd36b', 16, 'center');
+  beginUI(ctx);
+  const left = uiLeft() + 8;
+  txt(ctx, t('hud_score', G.score), left, 8, '#f4f6fb');
+  txt(ctx, clockText(), uiMid(), 4, '#ffd36b', 16, 'center');
   if (G.magnet > 0) {
-    ctx.drawImage(SPR.magnet, 396, 6);
-    drawBar(ctx, 408, 10, 26, 4, G.magnet / MAGNET_TIME, '#ff5a5f');
+    ctx.drawImage(SPR.magnet, left + 108, 6);
+    drawBar(ctx, left + 120, 10, 26, 4, G.magnet / MAGNET_TIME, '#ff5a5f');
   }
   drawGiftCounter(ctx, '×' + G.gifts, G.gifts ? '#f4f6fb' : '#ff7a7a');
   drawDeerIcons(ctx);
   if (G.combo >= 1 && G.mode === 'play') {
-    txt(ctx, t('combo', Math.min(5, 1 + G.combo)), W / 2, HUD_H + 6, '#8fe3ff', 8, 'center');
+    txt(ctx, t('combo', Math.min(5, 1 + G.combo)), uiMid(), HUD_H + 6, '#8fe3ff', 8, 'center');
   }
-  if (G.msgT > 0) txt(ctx, G.msg, W / 2, HUD_H + 22, '#ffffff', 8, 'center');
+  if (G.msgT > 0) txt(ctx, G.msg, uiMid(), HUD_H + 20, '#ffffff', 8, 'center');
+  ctx.restore();
 }
 
 function render(ctx) {
@@ -362,7 +388,7 @@ function render(ctx) {
   }
   ctx.fillStyle = '#ffffff';
   for (const s of STARS) if (Math.sin(G.anim * 2 + s.p) > 0.7) ctx.fillRect(s.x, s.y, 1, 1);
-  ctx.drawImage(MOON, 520, HUD_H + 10);
+  ctx.drawImage(MOON, W - 120, HUD_PX + 8);
   tile(ctx, HILLS, 800, G.camX * 0.1);
   tile(ctx, CITY, 960, G.camX * 0.3);
 
