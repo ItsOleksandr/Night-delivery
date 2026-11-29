@@ -12,7 +12,6 @@ const WS_SACK_Y = 300;       // низ мішків
 const WS_TOY_X = 320;
 const WS_TOY_Y = 170;        // стрічка конвеєра — низ іграшок
 const WS_TOY_GAP = 100;
-const WS_KEYS = ['←', '↓', '→'];
 const TOY_KINDS = Object.keys(TOY_ROWS);
 const TOY_COLOR_NAMES = Object.keys(TOY_COLORS);
 
@@ -355,7 +354,6 @@ function drawSack(ctx, s) {
     const spr = SPR.toys[key].plain;
     ctx.drawImage(spr, Math.round(x - spr.width), Math.round(by + 15 - spr.height), spr.width * 2, spr.height * 2);
   }
-  txt(ctx, WS_KEYS[s], x, WS_SACK_Y + 10, '#f4f6fb', 8, 'center');
 }
 
 function drawWorkshopHUD(ctx) {
