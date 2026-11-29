@@ -142,41 +142,177 @@ function pixelCircle(ctx, cx, cy, r, color) {
   }
 }
 
-function drawRoom(ctx) {
-  ctx.fillStyle = '#5a3a2a';
-  ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#4a2f22';
-  for (let x = 0; x < W; x += 20) ctx.fillRect(x, 0, 1, 300);
-  ctx.fillStyle = '#3a2a20';
-  ctx.fillRect(0, 300, W, H - 300);
-  ctx.fillStyle = '#2c2018';
-  for (let y = 312; y < H; y += 14) ctx.fillRect(0, y, W, 1);
-  ctx.fillStyle = PAL.K;
-  ctx.fillRect(0, 299, W, 1);
-  // вікна з нічним небом
-  for (const wx of [30, 530]) {
-    ctx.fillStyle = '#2c1d14';
-    ctx.fillRect(wx - 4, 60, 88, 72);
-    ctx.drawImage(SKY, 0, 20, 80, 64, wx, 64, 80, 64);
-    ctx.fillStyle = '#ffffff';
-    for (let k = 0; k < 6; k++) {
-      ctx.fillRect(wx + ((k * 29 + Math.floor(G.anim * 8)) % 78), 64 + ((k * 17 + Math.floor(G.anim * 20)) % 62), 1, 1);
-    }
-    ctx.fillStyle = '#2c1d14';
-    ctx.fillRect(wx + 39, 64, 2, 64);
-    ctx.fillRect(wx, 95, 80, 2);
-    ctx.fillStyle = '#e9f0fb';
-    ctx.fillRect(wx - 4, 128, 88, 3);
+// --- кімната: статична частина малюється один раз, поверх — вогонь, вогники, сніг ---
+
+const TREE_X = 585;   // ялинка праворуч
+const TREE_TOP = 146;
+let ROOM = null;
+let TREE_LIGHTS = [];
+
+function makeRoom() {
+  const c = makeCanvas(W, H);
+  const g = c.getContext('2d');
+  const box = (x, y, w, h, col) => {
+    g.fillStyle = col;
+    g.fillRect(x, y, w, h);
+  };
+  // стіна з дощок різних відтінків
+  const planks = ['#6b4430', '#5e3b2a', '#72492f', '#634030'];
+  for (let x = 0, i = 0; x < W; x += 16, i++) {
+    box(x, 0, 16, 230, planks[(i * 7) % 4]);
+    box(x, 0, 1, 230, '#3e271b');
+    box(x + 7, 30, 1, 1, '#2a1a12');
+    box(x + 7, 220, 1, 1, '#2a1a12');
   }
-  // гірлянда
+  // нижня панель-вагонка з планкою
+  box(0, 230, W, 70, '#4a2f22');
+  for (let x = 0; x < W; x += 24) box(x, 232, 1, 68, '#3a241a');
+  box(0, 227, W, 3, '#8a5a3a');
+  box(0, 230, W, 1, '#2a1a12');
+  // підлога
+  box(0, 300, W, H - 300, '#7a5236');
+  for (let y = 300, r = 0; y < H; y += 10, r++) {
+    box(0, y, W, 1, '#5a3a26');
+    for (let x = (r % 2) * 40; x < W; x += 80) box(x, y, 1, 10, '#5a3a26');
+  }
+  box(0, 299, W, 2, '#2a1a12');
+  // килим під мішками
+  box(100, 305, 440, 42, '#5a1420');
+  box(103, 308, 434, 36, '#c3313a');
+  box(107, 312, 426, 28, '#8f1d2a');
+  for (let x = 116; x < 530; x += 16) {
+    box(x + 3, 324, 2, 2, '#e9b949');
+    box(x + 2, 325, 4, 0 + 1, '#e9b949');
+  }
+  // вікна з фіранками
+  for (const wx of [30, 530]) {
+    box(wx - 4, 60, 88, 72, '#2c1d14');
+    g.drawImage(SKY, 0, 20, 80, 64, wx, 64, 80, 64);
+    box(wx + 39, 64, 2, 64, '#2c1d14');
+    box(wx, 95, 80, 2, '#2c1d14');
+    box(wx - 6, 128, 92, 4, '#e9f0fb');
+    for (const cx of [wx - 16, wx + 84]) {
+      box(cx, 52, 12, 88, '#a02834');
+      for (let k = 2; k < 12; k += 4) box(cx + k, 52, 1, 88, '#7a1c26');
+      box(cx, 138, 12, 2, '#5a1420');
+    }
+    box(wx - 18, 48, 116, 8, '#c3313a');
+    box(wx - 18, 56, 116, 1, '#5a1420');
+    box(wx - 18, 48, 116, 1, '#e85a5f');
+  }
+  // полички з іграшками
+  const kinds = Object.keys(TOY_ROWS);
+  const colors = Object.keys(TOY_COLORS);
+  [[140, 110], [390, 110]].forEach(([sx, sw], n) => {
+    box(sx, 124, sw, 4, '#8a5a3a');
+    box(sx, 128, sw, 2, '#3a241a');
+    box(sx + 8, 130, 3, 8, '#5a3519');
+    box(sx + sw - 11, 130, 3, 8, '#5a3519');
+    for (let k = 0; k < 4; k++) {
+      const spr = SPR.toys[kinds[(k + n * 2) % 4]][colors[(k + n) % 3]];
+      g.drawImage(spr, sx + 6 + k * 26, 124 - spr.height);
+    }
+  });
+  // камін ліворуч
+  box(6, 188, 104, 6, '#3a241a');
+  box(2, 182, 112, 8, '#8a5a3a');
+  box(10, 194, 96, 106, '#7a3b2e');
+  for (let y = 194, r = 0; y < 300; y += 6, r++) {
+    box(10, y, 96, 1, '#5a2a22');
+    for (let x = 10 + (r % 2) * 8; x < 106; x += 16) box(x, y, 1, 6, '#5a2a22');
+  }
+  box(28, 232, 60, 68, '#2a1a12');
+  box(30, 234, 56, 66, '#140c10');
+  box(24, 228, 68, 4, '#4a2a22');
+  // панчохи на полиці каміна
+  for (const [px, col] of [[24, '#c3313a'], [62, '#3aa85a']]) {
+    box(px, 194, 10, 4, '#f4f6fb');
+    box(px + 1, 198, 8, 14, col);
+    box(px + 1, 210, 14, 6, col);
+    box(px + 11, 212, 4, 4, '#f4f6fb');
+  }
+  // ялинка праворуч
+  for (let tier = 2; tier >= 0; tier--) {
+    const top = TREE_TOP + tier * 42;
+    for (let yy = 0; yy < 58; yy++) {
+      const half = 3 + Math.floor(yy * (0.42 + tier * 0.1));
+      box(TREE_X - half, top + yy, half * 2 + 1, 1, '#2f8f4a');
+      box(TREE_X + Math.floor(half / 3), top + yy, Math.ceil(half * 2 / 3) + 1, 1, '#24723b');
+      if (yy % 7 === 6) box(TREE_X - half, top + yy, half * 2 + 1, 1, '#1f5f33');
+    }
+  }
+  box(TREE_X - 5, 284, 11, 16, '#5a3519');
+  box(TREE_X - 12, 292, 25, 8, '#8f1d2a');
+  // кульки на ялинці (статичні) і місця для вогників
+  const balls = ['#c3313a', '#e9b949', '#3f7fd8', '#d58bff'];
+  TREE_LIGHTS = [];
+  for (let k = 0; k < 26; k++) {
+    const yy = 12 + Math.floor((k * 37) % 128);
+    const tier = Math.min(2, Math.floor(yy / 42));
+    const local = yy - tier * 42;
+    const half = 3 + Math.floor(local * (0.42 + tier * 0.1)) - 3;
+    if (half < 2) continue;
+    const x = TREE_X - half + ((k * 53) % (half * 2));
+    if (k % 2) box(x, TREE_TOP + yy, 3, 3, balls[k % balls.length]);
+    else TREE_LIGHTS.push([x, TREE_TOP + yy]);
+  }
+  // тепле затемнення по краях
+  for (let k = 0; k < 6; k++) {
+    g.fillStyle = 'rgba(20,8,4,0.07)';
+    g.fillRect(0, 0, 6 + k * 6, H);
+    g.fillRect(W - 6 - k * 6, 0, 6 + k * 6, H);
+  }
+  return c;
+}
+
+function drawRoom(ctx) {
+  if (!ROOM) ROOM = makeRoom();
+  ctx.drawImage(ROOM, 0, 0);
+  // сніг за вікнами
+  ctx.fillStyle = '#ffffff';
+  for (const wx of [30, 530]) {
+    for (let k = 0; k < 7; k++) {
+      const sx = wx + ((k * 29 + Math.floor(G.anim * 8)) % 78);
+      const sy = 64 + ((k * 17 + Math.floor(G.anim * 20)) % 30);
+      ctx.fillRect(sx, sy + (sx - wx > 38 ? 0 : 33), 1, 1);
+    }
+  }
+  // вогонь у каміні
+  for (let k = 0; k < 14; k++) {
+    const fx = 34 + ((k * 13 + Math.floor(G.anim * 23)) % 48);
+    const h = 6 + ((k * 7 + Math.floor(G.anim * 17)) % 18);
+    ctx.fillStyle = k % 3 === 0 ? '#ffd36b' : k % 3 === 1 ? '#ff9a3d' : '#e8503a';
+    ctx.fillRect(fx, 296 - h, 3, h);
+  }
+  ctx.fillStyle = '#5a3519';
+  ctx.fillRect(36, 294, 44, 4);
+  ctx.globalAlpha = 0.07 + 0.03 * Math.sin(G.anim * 9);
+  ctx.fillStyle = '#ff9a3d';
+  ctx.fillRect(0, 170, 150, 190);
+  ctx.globalAlpha = 1;
+  // вогники на ялинці і зірка
+  TREE_LIGHTS.forEach(([x, y], k) => {
+    const on = (Math.floor(G.anim * 3) + k) % 3 !== 0;
+    ctx.fillStyle = on ? FIRE_COLORS[k % FIRE_COLORS.length] : '#1f5f33';
+    ctx.fillRect(x, y, 2, 2);
+  });
+  const glow = Math.floor(G.anim * 4) % 2;
+  ctx.fillStyle = '#ffd36b';
+  ctx.fillRect(TREE_X - 1, TREE_TOP - 9, 3, 9);
+  ctx.fillRect(TREE_X - 4, TREE_TOP - 6, 9, 3);
+  ctx.fillStyle = glow ? '#fff1a8' : '#e9b949';
+  ctx.fillRect(TREE_X, TREE_TOP - 5, 1, 1);
+  // гірлянда з ялинових гілок з лампочками
   for (let x = 0; x < W; x++) {
-    const y = 40 + Math.round(Math.sin(x / 40) * 6);
-    ctx.fillStyle = PAL.K;
-    ctx.fillRect(x, y, 1, 1);
-    if (x % 24 === 12) {
-      const on = (Math.floor(G.anim * 3) + x / 24) % 2 < 1;
-      ctx.fillStyle = on ? FIRE_COLORS[(x / 24 | 0) % FIRE_COLORS.length] : '#3a2a3a';
-      ctx.fillRect(x - 1, y + 1, 3, 4);
+    const y = 34 + Math.round(Math.sin(x / 40) * 6);
+    ctx.fillStyle = x % 3 ? '#2f8f4a' : '#1f5f33';
+    ctx.fillRect(x, y - 2, 1, 5);
+    if (x % 20 === 10) {
+      const on = (Math.floor(G.anim * 3) + x / 20) % 2 < 1;
+      ctx.fillStyle = on ? FIRE_COLORS[(x / 20 | 0) % FIRE_COLORS.length] : '#3a2a3a';
+      ctx.fillRect(x - 1, y + 3, 3, 4);
+      ctx.fillStyle = '#c8c8d0';
+      ctx.fillRect(x - 1, y + 2, 3, 1);
     }
   }
 }
@@ -232,6 +368,7 @@ function drawWorkshopHUD(ctx) {
   ctx.fillRect(221, 8, Math.ceil(198 * WS.left / WS_SORT_TIME), 8);
   ctx.drawImage(SPR.gifts[0], 448, 6);
   txt(ctx, '+' + WS.packed, 460, 8, '#ffd36b');
+  drawDeerIcons(ctx);
   txt(ctx, t(WS.rule === 'color' ? 'ws_rule_color' : 'ws_rule_kind'), W / 2, 54, '#ffffff', 8, 'center');
 }
 

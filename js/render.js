@@ -290,6 +290,15 @@ function drawTeam(ctx, ox, oy) {
   ctx.drawImage(SPR.sleigh, x, y);
 }
 
+// Олені-життя у верхній смузі: живі яскраві, втрачені напівпрозорі.
+function drawDeerIcons(ctx) {
+  for (let i = 0; i < 3; i++) {
+    ctx.globalAlpha = i < G.deer ? 1 : 0.25;
+    ctx.drawImage(SPR.deerA, 19, 0, 14, 14, 516 + i * 18, 5, 14, 14);
+  }
+  ctx.globalAlpha = 1;
+}
+
 function drawHUD(ctx) {
   if (G.mode === 'title') return;
   // тонка смуга вгорі, щоб не перекривати небо, де літають сани
@@ -306,11 +315,7 @@ function drawHUD(ctx) {
   }
   ctx.drawImage(SPR.gifts[0], 448, 6);
   txt(ctx, '×' + G.gifts, 460, 8, G.gifts ? '#f4f6fb' : '#ff7a7a');
-  for (let i = 0; i < 3; i++) {
-    ctx.globalAlpha = i < G.deer ? 1 : 0.25;
-    ctx.drawImage(SPR.deerA, 19, 0, 14, 14, 516 + i * 18, 5, 14, 14);
-  }
-  ctx.globalAlpha = 1;
+  drawDeerIcons(ctx);
   if (G.combo >= 1 && G.mode === 'play') {
     txt(ctx, t('combo', Math.min(5, 1 + G.combo)), W / 2, HUD_H + 6, '#8fe3ff', 8, 'center');
   }
