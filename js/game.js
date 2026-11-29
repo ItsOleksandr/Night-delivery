@@ -3,10 +3,13 @@
 
 const PX = 90;          // де на екрані стоять сани
 const DURATION = 180;   // 3 хвилини гри = 21:00…00:00
-const START_GIFTS = 20;
+const START_GIFTS = 15;
+const GIFT_CAP = 40;
 const MAGNET_TIME = 6;  // секунд дії магніту
 // Для тестів: index.html?rockets — ракети з першої секунди, а не з 23:00.
 const TEST_ROCKETS = new URLSearchParams(location.search).has('rockets');
+// Майстерня о 22:00 і 23:00 (секунди гри). index.html?workshop — перша вже на 3-й секунді.
+const WORKSHOP_AT = new URLSearchParams(location.search).has('workshop') ? [3, 120] : [60, 120];
 const FIRE_COLORS = ['#ff5a5f', '#ffd36b', '#8fe3ff', '#9dff8a', '#d58bff'];
 const MESSAGES = [
   [0.5, 'msg_start'],
@@ -19,7 +22,7 @@ let G = null;
 
 function newGame(mode) {
   G = {
-    mode, t: 0, anim: 0, camX: 0, speed: 95,
+    mode, scene: 'fly', wsDone: [false, false], t: 0, anim: 0, camX: 0, speed: 95,
     y: 130, vy: 0, lift: false,
     deer: 3, gifts: START_GIFTS, score: 0, combo: 0, delivered: 0,
     houses: [], nextHouseX: 420,
@@ -153,8 +156,20 @@ function endGame(mode) {
 
 function update(dt) {
   G.anim += dt;
+  if (G.scene === 'workshop') {
+    updateWorkshop(dt);
+    updateParts(dt);
+    return;
+  }
   if (G.mode === 'play') {
     G.t += dt;
+    const round = WORKSHOP_AT.findIndex((at, i) => G.t >= at && !G.wsDone[i]);
+    if (round >= 0) {
+      G.wsDone[round] = true;
+      G.t = WORKSHOP_AT[round];
+      startWorkshop(round);
+      return;
+    }
     if (G.t >= DURATION) endGame('win');
   }
   if (G.ended) G.endT += dt;
@@ -402,7 +417,7 @@ function updatePickups(dt) {
     SFX.pickup();
     const tx = G.camX + PX + 110; // по центру над упряжкою, щоб довгий напис влазив
     if (p.type === 'bag') {
-      G.gifts = Math.min(30, G.gifts + 6);
+      G.gifts = Math.min(GIFT_CAP, G.gifts + 6);
       addText(tx, p.y - 8, t('gifts_plus'), '#ffd36b', G.speed);
     } else if (p.type === 'magnet') {
       G.magnet = MAGNET_TIME;

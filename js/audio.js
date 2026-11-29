@@ -110,6 +110,7 @@ const SFX = {
     [0, 4, 7, 12].forEach((s, i) => tone(note(s), 0.15, { type: 'triangle', vol: 0.06, delay: i * 0.06 }));
   },
   fuse() { noise(0.9, { filter: 'highpass', freq: 3000, vol: 0.03 }); },
+  sort(streak) { tone(note(Math.min(streak, 12)), 0.1, { type: 'triangle', vol: 0.06 }); },
   empty() { tone(160, 0.12, { vol: 0.04 }); },
   boom(vol = 0.12) { noise(0.6, { freq: 1400, vol }); },
   win() {

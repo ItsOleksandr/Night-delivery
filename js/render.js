@@ -318,6 +318,10 @@ function drawHUD(ctx) {
 }
 
 function render(ctx) {
+  if (G.scene === 'workshop') {
+    drawWorkshop(ctx);
+    return;
+  }
   ctx.drawImage(SKY, 0, 0);
   for (const s of STARS) {
     const a = Math.sin(G.anim * 2 + s.p);

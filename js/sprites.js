@@ -145,7 +145,7 @@ function makeSprite(rows, opts = {}) {
         if (!(solid(x + 1, y) || solid(x - 1, y) || solid(x, y + 1) || solid(x, y - 1))) continue;
         ch = 'K';
       }
-      g.fillStyle = PAL[ch];
+      g.fillStyle = (opts.colors && opts.colors[ch]) || PAL[ch];
       g.fillRect(opts.flip ? w - 1 - x : x, y, 1, 1);
     }
   }
@@ -229,6 +229,94 @@ function makeButton(icon, pressed) {
   return c;
 }
 
+// Іграшки для «Майстерні». T/t — основний колір і тінь, підставляються при створенні.
+const TOY_ROWS = {
+  ball: [
+    '....TTTT....',
+    '..TTTTTTTT..',
+    '.TTWWTTTTTT.',
+    '.TWWTTTTTTt.',
+    'TTTTTTTTTTtt',
+    'WWWWWWWWWWWW',
+    'TTTTTTTTTTtt',
+    'TTTTTTTTTttt',
+    '.TTTTTTTttt.',
+    '.tTTTTTtttt.',
+    '..tttttttt..',
+    '....tttt....',
+  ],
+  car: [
+    '...TTTTTT.....',
+    '..TCCTTCCT....',
+    '.TTCCTTCCTTTT.',
+    'TTTTTTTTTTTTTY',
+    'TTTTTTTTTTTTTT',
+    'tttttttttttttt',
+    '.ggg......ggg.',
+    '.ggg......ggg.',
+  ],
+  bear: [
+    '.tt......tt.',
+    'tTTt....tTTt',
+    'tTTTTTTTTTTt',
+    '.TTTTTTTTTT.',
+    '.TTETTTTETT.',
+    '.TTTTUUTTTT.',
+    '..TTUEEUTT..',
+    '...TTTTTT...',
+    '.TTTTTTTTTT.',
+    'TTTTUUUUTTTT',
+    'TTTTUUUUTTTT',
+    '.tTTttttTTt.',
+  ],
+  drum: [
+    '.WWWWWWWWWW.',
+    'WWWWWWWWWWWW',
+    'TYTTTYTTTYTT',
+    'TTYTYTYTYTYT',
+    'TTTYTTTYTTTY',
+    'TTTTTTTTTTTT',
+    'tttttttttttt',
+    '.WWWWWWWWWW.',
+  ],
+};
+const TOY_COLORS = {
+  red: ['#c3313a', '#86202b'],
+  blue: ['#3f7fd8', '#24508f'],
+  green: ['#3aa85a', '#23703a'],
+};
+
+const SACK = [
+  '.......dYYd.......',
+  '......dLLLLd......',
+  '.......dYYd.......',
+  '.....dLLLLLLd.....',
+  '...dLLLLLLLLLLd...',
+  '..dLLLLLLLLLLLLd..',
+  '.dLLLLLLLLLLLLLLd.',
+  'dLLLLLLLLLLLLLLLLd',
+  'dLLLLLLLLLLLLLLLLd',
+  'dLLLLLLLLLLLLLLLDd',
+  'dLLLLLLLLLLLLLLDDd',
+  'dLLLLLLLLLLLLLDDDd',
+  'dDLLLLLLLLLLLDDDDd',
+  '.dDDLLLLLLLLDDDDd.',
+  '..ddDDDDDDDDDDdd..',
+];
+
+function makeToys() {
+  const out = {};
+  for (const [kind, rows] of Object.entries(TOY_ROWS)) {
+    out[kind] = {};
+    for (const [name, [main, shade]] of Object.entries(TOY_COLORS)) {
+      out[kind][name] = makeSprite(rows, { colors: { T: main, t: shade } });
+    }
+    // нейтральний «силует» для таблички на мішку, коли сортуємо за видом
+    out[kind].plain = makeSprite(rows, { colors: { T: '#e9dcc0', t: '#bba98a' } });
+  }
+  return out;
+}
+
 const SPR = {
   moroz: makeSprite(MOROZ),
   sleigh: makeSprite(SLEIGH),
@@ -238,6 +326,8 @@ const SPR = {
   birdB: makeSprite(BIRD_B),
   bell: makeSprite(BELL),
   magnet: makeSprite(MAGNET),
+  sack: makeSprite(SACK),
+  toys: makeToys(),
   gifts: GIFT_COLORS.map(makeGift),
 };
 

@@ -14,6 +14,11 @@ const btnDrop = $('btn-drop');
 
 const LIFT_KEYS = ['Space', 'ArrowUp', 'KeyW'];
 const DROP_KEYS = ['ArrowDown', 'KeyX', 'KeyS'];
+const WORKSHOP_KEYS = [
+  ['ArrowLeft', 'KeyA', 'Digit1'],
+  ['ArrowDown', 'ArrowUp', 'KeyS', 'KeyW', 'Digit2'],
+  ['ArrowRight', 'KeyD', 'Digit3'],
+];
 // Кнопка «Назад» на Android, коли гра загорнута в Capacitor; у браузері її немає.
 const capApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
 
@@ -181,6 +186,12 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (panel !== null) return;
+  if (G.scene === 'workshop') {
+    const slot = WORKSHOP_KEYS.findIndex((keys) => keys.includes(e.code));
+    if (slot >= 0) workshopInput(slot);
+    else if (e.code === 'Space' || e.code === 'Enter') workshopInput(-1);
+    return;
+  }
   if (LIFT_KEYS.includes(e.code)) keyLift = true;
   if (DROP_KEYS.includes(e.code)) dropGift();
 });
@@ -193,9 +204,14 @@ canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   audioInit();
   if (G.mode !== 'play' || panel !== null) return;
+  const r = canvas.getBoundingClientRect();
+  if (G.scene === 'workshop') {
+    // тап по третині екрана — відповідний мішок
+    workshopInput(Math.min(2, Math.floor((e.clientX - r.left) / r.width * 3)));
+    return;
+  }
   if (e.button === 2) return dropGift();
   if (settings.controls === 'buttons' && e.pointerType !== 'mouse') return;
-  const r = canvas.getBoundingClientRect();
   if (e.clientX - r.left < r.width / 2) pointerLift.add(e.pointerId);
   else dropGift();
 });
@@ -238,7 +254,7 @@ function frame(now) {
   }
   render(ctx);
   const playing = G.mode === 'play' && panel === null;
-  touchUI.classList.toggle('hidden', !(playing && settings.controls === 'buttons'));
+  touchUI.classList.toggle('hidden', !(playing && G.scene === 'fly' && settings.controls === 'buttons'));
   pauseBtn.classList.toggle('hidden', !playing);
   if (G.ended && G.endT > 1.6 && panel === null) showResult();
   requestAnimationFrame(frame);
